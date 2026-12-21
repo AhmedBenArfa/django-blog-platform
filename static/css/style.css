@@ -1,0 +1,9 @@
+/* Ajustements visuels propres au projet (complètent Bootstrap 5.3). */
+
+.navbar-brand i {
+    font-size: 1.2rem;
+}
+
+main h1 i {
+    vertical-align: -0.1em;
+}

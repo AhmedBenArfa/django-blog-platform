@@ -1,0 +1,18 @@
+# Secrets
+.env
+
+# Environnement virtuel
+venv/
+
+# Données locales
+media/
+db.sqlite3
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Éditeurs / système
+.vscode/
+.idea/
+Thumbs.db
