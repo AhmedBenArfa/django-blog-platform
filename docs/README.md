@@ -2,6 +2,8 @@
 
 Documentation détaillée de la plateforme de blog, rédigée phase par phase. Chaque fichier de phase suit le même plan : objectif, fichiers, explication du code, notions Django, commandes, démonstration, tests et questions possibles à l'oral.
 
+Projet réalisé en binôme par **Ahmed Ben Arfa** et **Hager Khlas** dans le cadre du cours de **Programmation web** à **ESPRIT**.
+
 [← Retour au README du projet](../README.md)
 
 ## Phases

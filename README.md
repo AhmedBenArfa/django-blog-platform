@@ -7,7 +7,7 @@ Application web Django où chaque utilisateur peut publier des articles, comment
 ![Bootstrap](https://img.shields.io/badge/Bootstrap-5.3-7952B3?logo=bootstrap&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-3-003B57?logo=sqlite&logoColor=white)
 
-> Projet d'apprentissage développé phase par phase. La feuille de route ci-dessous indique ce qui est déjà en place et ce qui reste à venir.
+> Projet réalisé en binôme par **Ahmed Ben Arfa** et **Hager Khlas** dans le cadre du cours de **Programmation web** à **ESPRIT**, développé phase par phase. La feuille de route ci-dessous indique ce qui est déjà en place et ce qui reste à venir.
 
 ---
 
@@ -24,7 +24,7 @@ Application web Django où chaque utilisateur peut publier des articles, comment
 - [Tests](#tests)
 - [Documentation](#documentation)
 - [Captures d'écran](#captures-décran)
-- [Auteur](#auteur)
+- [Auteurs](#auteurs)
 
 ---
 
@@ -350,9 +350,13 @@ Les captures seront ajoutées lors de la phase 9, dans le dossier `docs/screensh
 
 ---
 
-## Auteur
+## Auteurs
+
+Projet réalisé en binôme dans le cadre du cours de **Programmation web** à **ESPRIT**.
 
 **Ahmed Ben Arfa**
 
 - GitHub : [github.com/AhmedBenArfa](https://github.com/AhmedBenArfa)
 - LinkedIn : [linkedin.com/in/ahmedbenarfa](https://www.linkedin.com/in/ahmedbenarfa)
+
+**Hager Khlas**

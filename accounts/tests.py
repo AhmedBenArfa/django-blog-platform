@@ -195,6 +195,12 @@ class LoginLogoutTests(TestCase):
         self.assertContains(response, "Vous êtes déconnecté.")
 
 
+class FooterTests(TestCase):
+    def test_footer_shows_both_authors(self):
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, "Ahmed Ben Arfa et Hager Khlas")
+
+
 class NavbarTests(TestCase):
     def test_anonymous_sees_login_and_signup_links(self):
         response = self.client.get(reverse("home"))

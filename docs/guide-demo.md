@@ -4,6 +4,8 @@
 
 Parcours complet de l'application, à dérouler devant un public. Il est complété à chaque phase : seules les fonctionnalités déjà réalisées y figurent.
 
+Projet réalisé en binôme par **Ahmed Ben Arfa** et **Hager Khlas** dans le cadre du cours de **Programmation web** à **ESPRIT**.
+
 ## Préparation (avant la présentation)
 
 ```powershell
@@ -27,9 +29,10 @@ Comptes utilisés dans ce guide :
 
 ## 1. Présentation générale (phase 1)
 
-1. Ouvrir <http://127.0.0.1:8000/> : interface en français, Bootstrap, barre de navigation, pied de page.
-2. Réduire la fenêtre : la barre de navigation se replie (affichage adapté aux mobiles).
-3. Montrer `.env.example` et expliquer que la clé secrète n'est jamais dans le dépôt.
+1. Présenter le projet et le binôme : une plateforme de blog multi-utilisateurs réalisée par Ahmed Ben Arfa et Hager Khlas pour le cours de Programmation web (ESPRIT), avec Django 5.2, SQLite et Bootstrap 5.3.
+2. Ouvrir <http://127.0.0.1:8000/> : interface en français, Bootstrap, barre de navigation, pied de page.
+3. Réduire la fenêtre : la barre de navigation se replie (affichage adapté aux mobiles).
+4. Montrer `.env.example` et expliquer que la clé secrète n'est jamais dans le dépôt.
 
 ## 2. Inscription et connexion (phase 3)
 
