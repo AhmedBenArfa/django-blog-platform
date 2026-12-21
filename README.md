@@ -17,6 +17,7 @@ Application web Django où chaque utilisateur peut publier des articles, comment
 - [Feuille de route](#feuille-de-route)
 - [Stack technique](#stack-technique)
 - [Installation](#installation)
+  - [Créer le superutilisateur](#créer-le-superutilisateur-administrateur)
 - [Variables d'environnement](#variables-denvironnement)
 - [Structure du projet](#structure-du-projet)
 - [Modèle de données](#modèle-de-données)
@@ -110,7 +111,7 @@ Copy-Item .env.example .env
 # 5. Générer une clé secrète, puis la coller dans .env (DJANGO_SECRET_KEY=...)
 python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
 
-# 6. Créer la base de données et un administrateur
+# 6. Créer la base de données et un administrateur (voir « Créer le superutilisateur » ci-dessous)
 python manage.py migrate
 python manage.py createsuperuser
 
@@ -138,7 +139,7 @@ cp .env.example .env
 # 5. Générer une clé secrète, puis la coller dans .env (DJANGO_SECRET_KEY=...)
 python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
 
-# 6. Créer la base de données et un administrateur
+# 6. Créer la base de données et un administrateur (voir « Créer le superutilisateur » ci-dessous)
 python manage.py migrate
 python manage.py createsuperuser
 
@@ -164,6 +165,97 @@ Le site est ensuite accessible sur <http://127.0.0.1:8000/>.
 | Connexion | `/comptes/connexion/` |
 | Déconnexion | `/comptes/deconnexion/` (POST uniquement, via le bouton de la barre de navigation) |
 | Administration | `/admin/` |
+
+### Créer le superutilisateur (administrateur)
+
+Le superutilisateur a accès à l'interface d'administration (`/admin/`) et peut aussi utiliser le site comme n'importe quel compte. Il se crée **une seule fois**, après `migrate`.
+
+**1. Lancer la commande** (dans le dossier du projet, environnement virtuel activé) :
+
+```powershell
+cd django-blog-platform           # ou le dossier où le projet a été cloné
+.\venv\Scripts\Activate.ps1       # l'invite commence par (venv)
+python manage.py migrate          # crée les tables si ce n'est pas déjà fait
+python manage.py createsuperuser
+```
+
+Dans l'**invite de commandes** (`cmd.exe`, invite sans `PS` devant), `Activate.ps1` ne fonctionne pas : utiliser le script `activate.bat`.
+
+```bat
+cd /d "D:\chemin\vers\django-blog-platform"
+venv\Scripts\activate.bat
+python manage.py migrate
+python manage.py createsuperuser
+```
+
+Sans activer l'environnement, on peut aussi appeler directement son Python : `venv\Scripts\python.exe manage.py createsuperuser` (même chose pour `migrate` et `runserver`).
+
+**2. Répondre aux questions** (les questions apparaissent une par une) :
+
+| La console affiche | Que répondre |
+|---|---|
+| `Nom d’utilisateur (leave blank to use '…'):` | Un nom de connexion, par exemple `admin`. Lettres, chiffres et `@ . + - _` uniquement. Si on appuie directement sur Entrée, Django prend le nom proposé entre guillemets (le nom de la session Windows, en minuscules). |
+| `Adresse électronique:` | Une adresse valide, par exemple `admin@exemple.com`. Elle peut rester vide, mais il vaut mieux en mettre une qui n'est utilisée par aucun autre compte du site. |
+| `Password:` | Le mot de passe. **Rien ne s'affiche pendant la frappe** (ni lettres ni étoiles) : c'est normal. Valider avec Entrée. |
+| `Password (again):` | Le même mot de passe, pour confirmation. |
+
+En cas de succès, la console affiche : `Superuser created successfully.`
+
+**3. Règles de mot de passe** (les mêmes que pour l'inscription sur le site) :
+
+- au moins **8 caractères** ;
+- pas un mot de passe **courant** (`password`, `12345678`, `azerty123`…) ;
+- pas **uniquement des chiffres** ;
+- pas trop **semblable** au nom d'utilisateur, au prénom, au nom ou à l'e-mail.
+
+Exemple de mot de passe accepté : une phrase courte mêlant lettres, chiffres et symboles, que vous seul connaissez.
+
+**4. Messages d'erreur possibles et que faire** :
+
+| Message | Cause | Que faire |
+|---|---|---|
+| `ModuleNotFoundError: No module named 'dotenv'` (ou `'django'`) | L'environnement virtuel n'est pas activé : c'est le Python du système qui est utilisé (les chemins de l'erreur ne contiennent pas `venv`). | Activer l'environnement (`.\venv\Scripts\Activate.ps1` dans PowerShell, `venv\Scripts\activate.bat` dans `cmd.exe`), vérifier que l'invite commence par `(venv)`, puis relancer la commande. |
+| `Error: That nom d’utilisateur is already taken.` | Ce nom de connexion existe déjà. | La question est reposée : choisir un autre nom. |
+| `Error: Saisissez une adresse de courriel valide.` | L'adresse n'a pas un format valide. | La question est reposée : corriger l'adresse. |
+| `Error: Your passwords didn't match.` | Les deux saisies du mot de passe sont différentes. | Les deux questions sont reposées : ressaisir le mot de passe deux fois à l'identique. |
+| `Error: Blank passwords aren't allowed.` | Le mot de passe est vide. | Saisir un mot de passe. |
+| `Ce mot de passe est trop court. Il doit contenir au minimum 8 caractères.` | Moins de 8 caractères. | Voir ci-dessous. |
+| `Ce mot de passe est trop courant.` | Le mot de passe figure dans la liste des mots de passe les plus utilisés. | Voir ci-dessous. |
+| `Ce mot de passe est entièrement numérique.` | Le mot de passe ne contient que des chiffres. | Voir ci-dessous. |
+| `Le mot de passe est trop semblable au champ « nom d’utilisateur ».` | Le mot de passe ressemble trop au nom (ou à l'e-mail…). | Voir ci-dessous. |
+
+Après un message sur la robustesse du mot de passe, Django demande :
+`Bypass password validation and create user anyway? [y/N]:`
+Répondre **`N`** (ou appuyer sur Entrée) : les questions du mot de passe sont reposées et on en choisit un meilleur. Répondre `y` créerait quand même le compte avec un mot de passe faible, ce qui est déconseillé.
+
+Pour interrompre la commande à tout moment : **Ctrl+C** (message `Operation cancelled.`), puis la relancer.
+
+**5. Vérifier que tout fonctionne** :
+
+```powershell
+python manage.py runserver
+```
+
+1. Ouvrir <http://127.0.0.1:8000/admin/> et se connecter avec le nom et le mot de passe choisis : la page « Administration de Django » s'affiche, avec les sections **Authentification et autorisation**, **Blog** et **Comptes**.
+2. Ouvrir **Comptes › Profils** : le profil du superutilisateur existe déjà. Il a été créé automatiquement par le signal `post_save`, sans rien faire de plus.
+3. Ouvrir <http://127.0.0.1:8000/> : le superutilisateur est aussi connecté sur le site. Son nom apparaît dans la barre de navigation ; un clic dessus ouvre sa page publique `/auteurs/<nom>/`.
+4. En ligne de commande, on peut aussi vérifier sans ouvrir le navigateur :
+
+```powershell
+python manage.py shell -c "from django.contrib.auth.models import User; u = User.objects.filter(is_superuser=True).first(); print(u.username, u.is_superuser, hasattr(u, 'profile'))"
+```
+
+Résultat attendu : le nom choisi, puis `True True`.
+
+En cas de mot de passe oublié : `python manage.py changepassword <nom>` permet d'en définir un nouveau, avec les mêmes questions `Password:` et `Password (again):`.
+
+**6. Ce que l'administration permet de montrer** :
+
+- **Blog › Articles** : liste avec statut, nombre de « j'aime » et de commentaires (colonnes triables), filtres par statut, date et auteur, recherche dans le titre et le contenu, navigation par date. Dans la fiche d'un article : slug en lecture seule et commentaires modifiables directement en bas de la page.
+- **Blog › Commentaires** et **Blog › J'aime** : listes avec recherche et filtres. Ajouter deux fois le même « j'aime » est refusé (contrainte d'unicité).
+- **Comptes › Abonnements** : abonner un utilisateur à lui-même est refusé (contrainte de la base).
+- **Comptes › Profils** : biographie et présence d'un avatar pour chaque utilisateur.
+- **Authentification et autorisation › Utilisateurs** : décocher **Actif** sur un compte, puis ouvrir sa page publique `/auteurs/<nom>/` : elle renvoie une erreur 404.
 
 ---
 

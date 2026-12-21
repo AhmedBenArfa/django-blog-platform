@@ -17,6 +17,23 @@ python manage.py createsuperuser
 python manage.py runserver
 ```
 
+### Créer le superutilisateur (une seule fois)
+
+Le guide détaillé (questions posées par la console, règles de mot de passe, messages d'erreur) se trouve dans le [README, section « Créer le superutilisateur »](../README.md#créer-le-superutilisateur-administrateur). En résumé :
+
+1. Activer l'environnement virtuel : l'invite doit commencer par `(venv)`. Dans PowerShell, `.\venv\Scripts\Activate.ps1` ; dans l'invite de commandes `cmd.exe`, `venv\Scripts\activate.bat`. Sinon, l'erreur `No module named 'dotenv'` apparaît. Ensuite : `python manage.py createsuperuser`.
+2. `Nom d’utilisateur (leave blank to use '…'):` → `admin`
+3. `Adresse électronique:` → une adresse valide, par exemple `admin@exemple.com`
+4. `Password:` puis `Password (again):` → le même mot de passe deux fois. **Rien ne s'affiche pendant la frappe**, c'est normal. Au moins 8 caractères, pas un mot de passe courant, pas uniquement des chiffres, pas trop proche du nom d'utilisateur.
+5. Si Django affiche une règle non respectée puis `Bypass password validation and create user anyway? [y/N]:`, répondre `N` et choisir un meilleur mot de passe.
+6. Message attendu : `Superuser created successfully.`
+
+Vérifications avant la présentation :
+
+- <http://127.0.0.1:8000/admin/> : la connexion fonctionne et les sections **Blog** et **Comptes** sont visibles ;
+- **Comptes › Profils** : le profil de `admin` existe déjà (création automatique par le signal `post_save`) ;
+- <http://127.0.0.1:8000/auteurs/admin/> : la page publique du superutilisateur s'affiche.
+
 Préparer deux fenêtres de navigateur : une fenêtre normale et une fenêtre de navigation privée. On peut ainsi être connecté avec deux comptes différents en même temps.
 
 Comptes utilisés dans ce guide :
@@ -50,6 +67,8 @@ Comptes utilisés dans ce guide :
 3. *Blog › Articles* : créer un article « Été à Tunis » → slug `ete-a-tunis`, statut « Brouillon » par défaut. Créer un second article de même titre → `ete-a-tunis-2`.
 4. *Comptes › Abonnements* : essayer d'abonner `alice` à elle-même → refusé par la contrainte de la base.
 5. *Blog › J'aime* : ajouter deux fois le même « j'aime » → le second est refusé.
+6. *Blog › Articles* : montrer les colonnes « j'aime » et « commentaires » (triables), les filtres, la recherche, et les commentaires affichés dans la fiche d'un article.
+7. *Authentification et autorisation › Utilisateurs* : décocher **Actif** sur `bob`, puis ouvrir `/auteurs/bob/` → 404. Recocher **Actif** ensuite.
 
 ## 4. Articles (phase 4)
 
