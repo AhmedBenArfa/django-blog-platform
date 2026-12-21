@@ -34,6 +34,10 @@ Vérifications avant la présentation :
 - **Comptes › Profils** : le profil de `admin` existe déjà (création automatique par le signal `post_save`) ;
 - <http://127.0.0.1:8000/auteurs/admin/> : la page publique du superutilisateur s'affiche.
 
+### Données de démonstration (facultatif)
+
+Pour présenter un site déjà rempli : `python manage.py seed_demo`. Cette commande crée 5 auteurs (`sarra`, `youssef`, `ines`, `karim`, `lina`), avec le mot de passe de démonstration `demo-blog-2026`, ainsi que leurs articles, commentaires, « j'aime » et abonnements. On peut alors utiliser `youssef` à la place de `bob` dans les étapes ci-dessous. `python manage.py seed_demo --reset` remet ces données à zéro sans toucher aux autres comptes.
+
 Préparer deux fenêtres de navigateur : une fenêtre normale et une fenêtre de navigation privée. On peut ainsi être connecté avec deux comptes différents en même temps.
 
 Comptes utilisés dans ce guide :
@@ -124,7 +128,18 @@ Comptes utilisés dans ce guide :
 5. Fenêtre normale (alice) : sur sa propre page, pas de bouton « Suivre » (on ne peut pas se suivre soi-même).
 6. Cliquer de nouveau sur « Abonné » en bob : l'abonnement est retiré et le fil se vide.
 
-## 9. Pour conclure
+## 9. Finitions (phase 9)
 
-- Revenir au terminal : `python manage.py test` → tous les tests passent.
+1. Montrer le **favicon** bleu « B » dans l'onglet du navigateur.
+2. **Recherche** depuis la barre de navigation :
+   - taper `ete` : « Un été à Sidi Bou Saïd » est trouvé, car les accents et les majuscules sont ignorés ;
+   - taper `été django` : aucun résultat, car tous les mots doivent être présents.
+3. Montrer que le lien de la page courante est mis en évidence dans la barre de navigation.
+4. En youssef, ouvrir `/articles/bien-demarrer-avec-django-52/modifier/` (article de sarra) → page **403** personnalisée « Accès refusé ».
+5. (Avec `DJANGO_DEBUG=False` dans `.env`) ouvrir une adresse inexistante → page **404** personnalisée.
+6. Dans le terminal : `python manage.py seed_demo --reset` pour remettre les données de démonstration à zéro.
+
+## 10. Pour conclure
+
+- Revenir au terminal : `python manage.py test` → les 217 tests passent.
 - Montrer la feuille de route du [README](../README.md) : les phases réalisées et celles à venir.

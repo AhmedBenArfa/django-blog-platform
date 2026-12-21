@@ -7,7 +7,9 @@ Application web Django où chaque utilisateur peut publier des articles, comment
 ![Bootstrap](https://img.shields.io/badge/Bootstrap-5.3-7952B3?logo=bootstrap&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-3-003B57?logo=sqlite&logoColor=white)
 
-> Projet réalisé en binôme par **Ahmed Ben Arfa** et **Hager Khlas** dans le cadre du cours de **Programmation web** à **ESPRIT**, développé phase par phase. La feuille de route ci-dessous indique ce qui est déjà en place et ce qui reste à venir.
+> Projet réalisé en binôme par **Ahmed Ben Arfa** et **Hager Khlas** dans le cadre du cours de **Programmation web** à **ESPRIT**, développé en neuf phases, toutes réalisées (voir la feuille de route).
+
+![Page d'accueil](docs/screenshots/accueil.png)
 
 ---
 
@@ -31,7 +33,7 @@ Application web Django où chaque utilisateur peut publier des articles, comment
 
 ## Fonctionnalités
 
-### Déjà disponibles
+### Ce que permet l'application
 
 - **Inscription** avec e-mail obligatoire et unique (insensible à la casse), prénom et nom facultatifs, puis connexion automatique.
 - **Connexion** avec retour vers la page demandée (paramètre `next`) et **déconnexion** sécurisée (requête POST avec jeton CSRF).
@@ -43,15 +45,14 @@ Application web Django où chaque utilisateur peut publier des articles, comment
 - **« J'aime » sans rechargement** : bouton en bascule sur la page d'un article publié, envoyé en JavaScript natif (`fetch` avec jeton CSRF) vers une vue JSON ; le compteur et le bouton se mettent à jour instantanément. Sans JavaScript, le même bouton fonctionne en rechargeant la page.
 - **Profils** : page publique de chaque auteur (avatar, nom, date d'inscription, biographie, nombre d'articles publiés, d'abonnés et d'abonnements, articles publiés paginés) ; modification de son prénom, de son nom, de sa biographie (500 caractères au maximum) et de son avatar (2 Mo au maximum) sur une seule page, le nom d'utilisateur et l'e-mail restant non modifiables ; avatars et liens vers les profils dans la barre de navigation, sur les cartes d'articles, en haut des articles et dans les commentaires.
 - **Abonnements** : bouton Suivre / Abonné sur la page d'un auteur, en bascule et sans rechargement (`fetch` avec jeton CSRF, fonctionnement de secours sans JavaScript) ; impossible de se suivre soi-même ; listes publiques des abonnés et des abonnements ; fil « Mes abonnements » avec les articles publiés des auteurs suivis.
+- **Recherche d'articles** dans le titre et le contenu des articles publiés, sans tenir compte des majuscules ni des accents (« ete » trouve « Été »), avec une pagination qui conserve la recherche.
+- **Finitions** : pages d'erreur 404, 403 et 500 personnalisées, favicon, lien actif dans la barre de navigation, pagination sur toutes les listes.
+- **Données de démonstration** : la commande `python manage.py seed_demo` crée des auteurs, articles, commentaires, « j'aime » et abonnements réalistes.
 - **Nettoyage des images** : le fichier d'une image de couverture ou d'un avatar est supprimé du disque quand il est remplacé ou retiré, ou quand l'article ou l'utilisateur est supprimé, uniquement après validation de la transaction.
 - **Modèles de données complets** : profils, abonnements, articles, commentaires et « j'aime », avec contraintes en base de données.
 - **Slug d'article automatique** à partir du titre (accents supprimés, suffixe `-2`, `-3`… en cas de doublon).
 - **Interface d'administration** pour tous les modèles : listes, recherche, filtres, compteurs de « j'aime » et de commentaires.
 - **Interface en français** (Bootstrap 5.3, Bootstrap Icons), messages de confirmation affichés en alertes.
-
-### À venir
-
-- Recherche d'articles, pages d'erreur personnalisées, données de démonstration.
 
 ---
 
@@ -65,7 +66,7 @@ Application web Django où chaque utilisateur peut publier des articles, comment
 - [x] **Phase 6 — « J'aime » en JavaScript** : vue JSON, `fetch` avec jeton CSRF, compteur mis à jour sans rechargement, fonctionnement sans JavaScript.
 - [x] **Phase 7 — Profils** : page publique d'un auteur, modification de la bio et de l'avatar.
 - [x] **Phase 8 — Abonnements** : suivre / ne plus suivre en `fetch`, listes d'abonnés et d'abonnements, fil des auteurs suivis.
-- [ ] **Phase 9 — Finitions** : recherche, pagination, pages 404/403, favicon, commande `seed_demo`, captures d'écran, tests finaux.
+- [x] **Phase 9 — Finitions** : recherche, pagination, pages 404/403, favicon, commande `seed_demo`, captures d'écran, tests finaux.
 
 ---
 
@@ -115,7 +116,10 @@ python -c "from django.core.management.utils import get_random_secret_key; print
 python manage.py migrate
 python manage.py createsuperuser
 
-# 7. Lancer le serveur de développement
+# 7. (Facultatif) Générer des données de démonstration
+python manage.py seed_demo
+
+# 8. Lancer le serveur de développement
 python manage.py runserver
 ```
 
@@ -143,11 +147,26 @@ python -c "from django.core.management.utils import get_random_secret_key; print
 python manage.py migrate
 python manage.py createsuperuser
 
-# 7. Lancer le serveur de développement
+# 7. (Facultatif) Générer des données de démonstration
+python manage.py seed_demo
+
+# 8. Lancer le serveur de développement
 python manage.py runserver
 ```
 
 Le site est ensuite accessible sur <http://127.0.0.1:8000/>.
+
+### Données de démonstration
+
+La commande `seed_demo` remplit la base avec 5 auteurs (`sarra`, `youssef`, `ines`, `karim`, `lina`), 12 articles (dont 2 brouillons) avec des images de couverture, 14 commentaires, 17 « j'aime » et 10 abonnements. Ces comptes de démonstration utilisent le mot de passe **`demo-blog-2026`** (modifiable avec `--password`), réservé à la démonstration locale.
+
+| Commande | Effet |
+|---|---|
+| `python manage.py seed_demo` | Crée les données (ne fait rien si elles existent déjà). |
+| `python manage.py seed_demo --reset` | Supprime puis recrée **uniquement** les comptes de démonstration (e-mail en `@demo.blog.local`) et leurs contenus. |
+| `python manage.py seed_demo --no-images` | Sans images de couverture ni avatars. |
+
+Par sécurité, la commande refuse de s'exécuter quand `DEBUG` est désactivé (sauf avec `--force`). La fiche [`docs/comptes-de-demonstration.md`](docs/comptes-de-demonstration.md) (et sa version [PDF](docs/pdf/comptes-de-demonstration.pdf)) détaille chaque compte et ce qu'on peut y essayer.
 
 | Page | Adresse |
 |---|---|
@@ -162,6 +181,7 @@ Le site est ensuite accessible sur <http://127.0.0.1:8000/>.
 | Abonnés / abonnements d'un auteur | `/auteurs/<nom d'utilisateur>/abonnes/`, `/auteurs/<nom d'utilisateur>/abonnements/` |
 | Suivre / ne plus suivre un auteur | `/auteurs/<nom d'utilisateur>/suivre/` (POST uniquement, via le bouton du profil ; réponse JSON pour le JavaScript) |
 | Fil « Mes abonnements » | `/fil/` |
+| Recherche | `/recherche/?q=<mots>` (aussi depuis le champ de la barre de navigation) |
 | Modifier mon profil (prénom, nom, biographie, avatar) | `/comptes/profil/modifier/` |
 | Aimer / ne plus aimer un article | `/articles/<slug>/aimer/` (POST uniquement, via le bouton cœur ; réponse JSON pour le JavaScript) |
 | Inscription | `/comptes/inscription/` |
@@ -294,25 +314,32 @@ django-blog-platform/
 │   ├── admin.py
 │   ├── apps.py              # Branchement des signaux
 │   ├── forms.py             # Formulaires d'article et de commentaire
+│   ├── management/commands/seed_demo.py  # Données de démonstration
 │   ├── models.py            # Article, Comment, Like (+ requêtes réutilisables)
+│   ├── search.py            # Recherche sans accents (fonction SQLite)
 │   ├── signals.py           # Nettoyage des images de couverture
 │   ├── tests.py
 │   ├── urls.py              # Articles, commentaires et « j'aime »
-│   └── views.py             # Articles, fil « Mes abonnements », vue JSON toggle_like
+│   └── views.py             # Articles, recherche, fil « Mes abonnements », vue JSON toggle_like
 ├── config/                  # Configuration du projet
 │   ├── settings.py
 │   ├── urls.py
 │   ├── asgi.py
 │   └── wsgi.py
 ├── docs/                    # Documentation détaillée par phase et guide de démonstration
-│   └── pdf/                 # Versions PDF (générées par scripts/build_docs_pdf.py)
+│   ├── comptes-de-demonstration.md  # Comptes créés par seed_demo
+│   ├── pdf/                 # Versions PDF (générées par scripts/build_docs_pdf.py)
+│   └── screenshots/         # Captures d'écran du README
 ├── scripts/
-│   └── build_docs_pdf.py    # Génération des PDF de la documentation
+│   ├── build_docs_pdf.py    # Génération des PDF de la documentation
+│   └── vendor/mermaid/      # Copie locale de Mermaid 11.17.2 (licence MIT)
 ├── static/
+│   ├── favicon.svg, favicon.ico  # Icône du site
 │   ├── css/style.css        # Ajustements visuels
 │   └── js/                  # likes.js et follow.js (fetch, sans rechargement)
 ├── templates/
-│   ├── base.html            # Barre de navigation, messages, pied de page
+│   ├── base.html            # Barre de navigation (recherche, lien actif), messages, pied de page
+│   ├── 403.html, 404.html, 500.html  # Pages d'erreur personnalisées
 │   ├── accounts/            # Connexion, inscription, page d'auteur, profil, abonnés et abonnements
 │   ├── blog/                # Liste, carte d'article, détail, formulaire, confirmation, « Mes articles », fil
 │   └── includes/            # pagination.html, avatar.html (éléments réutilisables)
@@ -420,7 +447,7 @@ Déjà appliquées : la lecture libre des articles publiés et des commentaires,
 
 ## Tests
 
-Chaque application possède son fichier de tests (`accounts/tests.py`, `blog/tests.py`), écrit avec `django.test.TestCase`. Ils couvrent notamment la création automatique du profil, la génération et l'unicité des slugs, les contraintes des modèles, l'administration, l'inscription, la connexion et la déconnexion, ainsi que les pages d'articles : visibilité des brouillons, permissions de l'auteur, pagination, envoi d'image, nettoyage des images (y compris l'annulation d'une transaction), absence de requêtes N+1 sur la page d'accueil et sur la page d'un article, l'ajout et la suppression des commentaires selon les règles métier, la vue « j'aime » (bascule, réponses JSON, fonctionnement sans JavaScript, jeton CSRF obligatoire), les profils (page publique, statistiques, modification réservée au propriétaire, limite de taille des avatars, nettoyage des fichiers), ainsi que les abonnements (bascule, refus de se suivre soi-même, listes, fil « Mes abonnements », nombre de requêtes constant).
+Chaque application possède son fichier de tests (`accounts/tests.py`, `blog/tests.py`), écrit avec `django.test.TestCase`. Ils couvrent notamment la création automatique du profil, la génération et l'unicité des slugs, les contraintes des modèles, l'administration, l'inscription, la connexion et la déconnexion, ainsi que les pages d'articles : visibilité des brouillons, permissions de l'auteur, pagination, envoi d'image, nettoyage des images (y compris l'annulation d'une transaction), absence de requêtes N+1 sur la page d'accueil et sur la page d'un article, l'ajout et la suppression des commentaires selon les règles métier, la vue « j'aime » (bascule, réponses JSON, fonctionnement sans JavaScript, jeton CSRF obligatoire), les profils (page publique, statistiques, modification réservée au propriétaire, limite de taille des avatars, nettoyage des fichiers), les abonnements (bascule, refus de se suivre soi-même, listes, fil « Mes abonnements », nombre de requêtes constant), ainsi que la recherche sans accents, les pages d'erreur, le favicon et la commande `seed_demo`. Le projet compte **217 tests**, qui passent tous.
 
 ```bash
 # Vérification de la configuration
@@ -439,30 +466,52 @@ python manage.py test accounts -v 2
 
 Une documentation détaillée, rédigée phase par phase, se trouve dans le dossier [`docs/`](docs/README.md) : explication du code, notions Django, commandes, scénarios de test et questions possibles à l'oral. Un [guide de démonstration](docs/guide-demo.md) décrit un parcours complet de l'application.
 
-**Version PDF** : dans [`docs/pdf/`](docs/pdf/), un PDF par phase, le guide de démonstration, et surtout la [documentation complète](docs/pdf/documentation-complete.pdf) (page de garde, table des matières cliquable, toutes les phases et le guide).
+**Version PDF** : dans [`docs/pdf/`](docs/pdf/), un PDF par phase, le guide de démonstration, la fiche des [comptes de démonstration](docs/pdf/comptes-de-demonstration.pdf), et surtout la [documentation complète](docs/pdf/documentation-complete.pdf) (page de garde, table des matières cliquable, toutes les phases et le guide).
 
 Pour régénérer les PDF après une modification des fichiers `.md` :
 
 ```powershell
-pip install -r requirements-dev.txt     # une seule fois : outils de génération
-python scripts/build_docs_pdf.py        # régénère tous les PDF dans docs/pdf/
+pip install -r requirements-dev.txt         # une seule fois : outils de génération
+python scripts/build_docs_pdf.py            # régénère les PDF dont les sources ont changé
+python scripts/build_docs_pdf.py --force    # régénère tous les PDF
 ```
 
-Le script lit les fichiers `.md` de `docs/`, colore le code (Pygments), dessine le diagramme Mermaid et imprime les PDF avec un navigateur Chromium : **Microsoft Edge**, déjà présent sous Windows, convient. Sur une machine sans Edge ni Chrome : `python -m playwright install chromium`. Une connexion Internet est nécessaire pendant la génération, car la bibliothèque Mermaid est chargée depuis un CDN. Les dépendances de génération sont dans `requirements-dev.txt`, séparées de celles du site.
+- **Fonctionnement :** le script lit les fichiers `.md` de `docs/`, colore le code (Pygments) et dessine le diagramme du modèle de données (Mermaid). Il imprime ensuite les PDF avec un navigateur Chromium : **Microsoft Edge**, déjà présent sous Windows, convient. Sur une machine sans Edge ni Chrome : `python -m playwright install chromium`.
+- **Hors ligne :** la bibliothèque Mermaid 11.17.2 est copiée dans [`scripts/vendor/mermaid/`](scripts/vendor/mermaid/), avec sa licence MIT, sa version et son empreinte. Aucune connexion Internet n'est nécessaire : le script bloque même toute requête réseau pendant l'impression.
+- **Déterministe :**
+  - la date (page de garde et métadonnées) est celle du **dernier commit qui a modifié les sources** du PDF, ou la date du jour si elles ont des modifications non commitées ;
+  - un PDF n'est régénéré que si ses sources, le script, la bibliothèque ou cette date ont changé. Leurs empreintes sont enregistrées dans `docs/pdf/build-manifest.json`. Relancer le script sans rien modifier ne change donc aucun fichier.
+- **Dépendances :** les outils de génération sont dans `requirements-dev.txt`, séparés de ceux du site.
 
 ---
 
 ## Captures d'écran
 
-Les captures seront ajoutées lors de la phase 9, dans le dossier `docs/screenshots/`.
+Captures réalisées avec les données de `seed_demo` (dossier [`docs/screenshots/`](docs/screenshots/)).
 
-| Page | Capture |
-|---|---|
-| Accueil et liste des articles | *à venir* |
-| Détail d'un article (commentaires, « j'aime ») | *à venir* |
-| Rédaction d'un article | *à venir* |
-| Profil d'un auteur | *à venir* |
-| Fil « Mes abonnements » | *à venir* |
+**Page d'un article** : « j'aime » en bascule, commentaires, badge « Auteur », suppression de son propre commentaire.
+
+![Page d'un article](docs/screenshots/article.png)
+
+**Page publique d'un auteur** : avatar, biographie, statistiques, bouton « Abonné », articles publiés.
+
+![Profil d'un auteur](docs/screenshots/profil.png)
+
+**Fil « Mes abonnements »** : les articles publiés des auteurs suivis.
+
+![Fil « Mes abonnements »](docs/screenshots/fil-abonnements.png)
+
+**Recherche** : insensible aux majuscules et aux accents.
+
+![Recherche](docs/screenshots/recherche.png)
+
+**Rédaction d'un article** : formulaire avec image de couverture et statut.
+
+![Rédaction d'un article](docs/screenshots/ecrire.png)
+
+**Sur mobile** : la barre de navigation se replie et la page s'adapte à la largeur de l'écran.
+
+<img src="docs/screenshots/mobile-article.png" alt="Page d'un article sur mobile" width="320">
 
 ---
 
@@ -476,3 +525,6 @@ Projet réalisé en binôme dans le cadre du cours de **Programmation web** à *
 - LinkedIn : [linkedin.com/in/ahmedbenarfa](https://www.linkedin.com/in/ahmedbenarfa)
 
 **Hager Khlas**
+
+- GitHub : [github.com/hagerkhlas-max](https://github.com/hagerkhlas-max)
+- LinkedIn : [linkedin.com/in/hager-khlas-158b061b1](https://www.linkedin.com/in/hager-khlas-158b061b1)

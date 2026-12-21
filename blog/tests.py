@@ -1,14 +1,18 @@
 import shutil
 import tempfile
+from pathlib import Path
 from datetime import timedelta
-from io import BytesIO
+from io import BytesIO, StringIO
 
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.contrib.staticfiles import finders
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import CommandError, call_command
 from django.db import IntegrityError, connection, transaction
 from django.test import Client, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
+from django.template.loader import render_to_string
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from PIL import Image
@@ -924,3 +928,241 @@ class FeedViewTests(ArticleViewTestCase):
     def test_navbar_link(self):
         self.client.force_login(self.bob)
         self.assertContains(self.client.get(reverse("home")), f'href="{reverse("feed")}"')
+
+
+class SearchTests(ArticleViewTestCase):
+    """Recherche dans le titre et le contenu, sans tenir compte des majuscules ni des accents."""
+
+    url = reverse_lazy("search")
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        Article.objects.create(author=cls.bob, title="Un été à Tunis", content="Balade dans la médina.", status=PUBLISHED)
+        Article.objects.create(author=cls.bob, title="Django pratique", content="Les vues génériques.", status=PUBLISHED)
+
+    def titles(self, query):
+        return [a.title for a in self.client.get(self.url, {"q": query}).context["articles"]]
+
+    def test_search_in_title_and_content(self):
+        self.assertEqual(self.titles("django"), ["Django pratique"])
+        self.assertEqual(self.titles("médina"), ["Un été à Tunis"])
+
+    def test_case_and_accent_insensitive(self):
+        for query in ("ÉTÉ", "ete", "Medina", "MÉDINA", "génériques", "generiques"):
+            with self.subTest(query=query):
+                self.assertEqual(len(self.titles(query)), 1)
+
+    def test_all_words_must_match(self):
+        self.assertEqual(self.titles("été tunis"), ["Un été à Tunis"])
+        self.assertEqual(self.titles("été django"), [])
+
+    def test_drafts_are_never_found(self):
+        self.client.force_login(self.alice)  # même l'autrice du brouillon
+        self.assertEqual(self.titles("secret"), [])
+
+    def test_like_wildcards_are_literal(self):
+        # « % » et « _ » ne doivent pas servir de jokers SQL.
+        self.assertEqual(self.titles("%"), [])
+        self.assertEqual(self.titles("_"), [])
+
+    def test_empty_query_shows_form_only(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="q"')
+        self.assertEqual(list(response.context["articles"]), [])
+        self.assertNotContains(response, "Aucun article ne correspond")
+
+    def test_results_count_and_no_result_message(self):
+        response = self.client.get(self.url, {"q": "tunis"})
+        self.assertContains(response, "1 résultat pour")
+        self.assertContains(self.client.get(self.url, {"q": "introuvable"}), "Aucun article ne correspond")
+
+    def test_pagination_keeps_query(self):
+        for i in range(6):
+            Article.objects.create(author=self.bob, title=f"Tunis {i}", content="x", status=PUBLISHED)
+        response = self.client.get(self.url, {"q": "tunis"})
+        self.assertContains(response, "?q=tunis&amp;page=2")
+        self.assertEqual(len(self.client.get(self.url, {"q": "tunis", "page": 2}).context["articles"]), 1)
+
+    def test_navbar_search_form_on_every_page(self):
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, f'action="{reverse("search")}"')
+
+
+class SiteFinishingTests(ArticleViewTestCase):
+    """Favicon, pages d'erreur personnalisées et lien actif de la navigation."""
+
+    def test_favicon_files_and_links(self):
+        self.assertIsNotNone(finders.find("favicon.svg"))
+        self.assertIsNotNone(finders.find("favicon.ico"))
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, 'rel="icon" href="/static/favicon.svg"')
+        self.assertContains(response, 'rel="icon" href="/static/favicon.ico"')
+
+    def test_favicon_ico_url_redirects_to_static_file(self):
+        response = self.client.get("/favicon.ico")
+        self.assertRedirects(response, "/static/favicon.ico", status_code=301, fetch_redirect_response=False)
+
+    def test_custom_404_page(self):
+        response = self.client.get("/page-qui-n-existe-pas/")
+        self.assertEqual(response.status_code, 404)
+        self.assertTemplateUsed(response, "404.html")
+        self.assertContains(response, "Page introuvable", status_code=404)
+
+    def test_draft_of_another_user_uses_custom_404(self):
+        self.client.force_login(self.bob)
+        response = self.client.get(self.draft.get_absolute_url())
+        self.assertTemplateUsed(response, "404.html")
+
+    def test_custom_403_page(self):
+        self.client.force_login(self.bob)
+        response = self.client.get(reverse("article_update", args=[self.published.slug]))
+        self.assertEqual(response.status_code, 403)
+        self.assertTemplateUsed(response, "403.html")
+        self.assertContains(response, "Accès refusé", status_code=403)
+
+    def test_500_template_renders_without_request(self):
+        html = render_to_string("500.html")
+        self.assertIn("Erreur du serveur", html)
+
+    def test_active_navigation_link(self):
+        self.client.force_login(self.bob)
+        response = self.client.get(reverse("my_articles"))
+        self.assertContains(response, f'aria-current="page" href="{reverse("my_articles")}"')
+        self.assertNotContains(response, f'aria-current="page" href="{reverse("home")}"')
+
+
+@override_settings(DEBUG=True)
+class SeedDemoCommandTests(TempMediaRootMixin, TestCase):
+    """Commande seed_demo : création, idempotence, --reset, garde-fou DEBUG."""
+
+    def run_command(self, *args):
+        out = StringIO()
+        with self.captureOnCommitCallbacks(execute=True):
+            call_command("seed_demo", *args, stdout=out)
+        return out.getvalue()
+
+    def test_creates_demo_data(self):
+        output = self.run_command("--no-images")
+        demo = User.objects.filter(email__endswith="@demo.blog.local")
+        self.assertEqual(demo.count(), 5)
+        self.assertEqual(Article.objects.count(), 12)
+        self.assertEqual(Article.objects.filter(status=DRAFT).count(), 2)
+        self.assertGreater(Comment.objects.count(), 10)
+        self.assertGreater(Like.objects.count(), 10)
+        self.assertGreater(Follow.objects.count(), 5)
+        self.assertTrue(all(hasattr(user, "profile") for user in demo))
+        self.assertTrue(demo.get(username="sarra").check_password("demo-blog-2026"))
+        self.assertIn("Données de démonstration créées", output)
+        # Dates étalées dans le passé, pour un fil et des profils réalistes.
+        self.assertGreater(Article.objects.values("created_at__date").distinct().count(), 5)
+
+    def test_custom_password(self):
+        self.run_command("--no-images", "--password", "autre-mot-de-passe")
+        self.assertTrue(User.objects.get(username="lina").check_password("autre-mot-de-passe"))
+
+    def test_images_generated(self):
+        self.run_command()
+        self.assertTrue(Article.objects.exclude(cover_image="").exists())
+        avatar = User.objects.get(username="sarra").profile.avatar
+        self.assertTrue(avatar.name.startswith("avatars/"))
+        self.assertTrue(avatar.storage.exists(avatar.name))
+
+    def test_second_run_does_not_duplicate(self):
+        self.run_command("--no-images")
+        output = self.run_command("--no-images")
+        self.assertIn("existent déjà", output)
+        self.assertEqual(Article.objects.count(), 12)
+
+    def test_reset_only_touches_demo_accounts(self):
+        other = User.objects.create_user(username="alice", password="x")
+        Article.objects.create(author=other, title="Article d'alice", content="x")
+        self.run_command("--no-images")
+        self.run_command("--no-images", "--reset")
+        self.assertEqual(User.objects.filter(email__endswith="@demo.blog.local").count(), 5)
+        self.assertTrue(Article.objects.filter(title="Article d'alice").exists())
+        self.assertEqual(Article.objects.count(), 13)
+
+    def test_reset_deletes_generated_files(self):
+        self.run_command()
+        old_cover = Article.objects.exclude(cover_image="").first().cover_image
+        name, storage = old_cover.name, old_cover.storage
+        self.run_command("--reset", "--no-images")
+        self.assertFalse(storage.exists(name))
+
+    def test_username_conflict_creates_nothing(self):
+        User.objects.create_user(username="karim", password="x")  # compte réel, pas de démonstration
+        with self.assertRaises(CommandError):
+            self.run_command("--no-images")
+        self.assertFalse(User.objects.filter(email__endswith="@demo.blog.local").exists())
+
+    @override_settings(DEBUG=False)
+    def test_refuses_when_debug_is_off(self):
+        with self.assertRaises(CommandError):
+            call_command("seed_demo", "--no-images", stdout=StringIO())
+        self.assertFalse(User.objects.exists())
+        call_command("seed_demo", "--no-images", "--force", stdout=StringIO())
+        self.assertEqual(User.objects.count(), 5)
+
+
+@override_settings(DEBUG=True)
+class DemoAccountsDocumentTests(TestCase):
+    """docs/comptes-de-demonstration.md doit correspondre exactement à ce que crée seed_demo."""
+
+    DOC = Path(settings.BASE_DIR) / "docs" / "comptes-de-demonstration.md"
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_demo", "--no-images", stdout=StringIO())
+
+    def table(self, header_start):
+        """Lignes (listes de cellules) du tableau Markdown dont l'en-tête commence par header_start."""
+        lines = self.DOC.read_text(encoding="utf-8").splitlines()
+        start = next(i for i, line in enumerate(lines) if line.startswith(header_start))
+        rows = []
+        for line in lines[start + 2:]:
+            if not line.startswith("|"):
+                break
+            rows.append([cell.strip().strip("`") for cell in line.strip("|").split("|")])
+        return rows
+
+    def test_identity_table(self):
+        rows = self.table("| Nom d'utilisateur | Nom | E-mail | Mot de passe |")
+        demo = User.objects.filter(email__endswith="@demo.blog.local").order_by("date_joined")
+        self.assertEqual([r[0] for r in rows], [u.username for u in demo])
+        for (username, full_name, email, password, _profile), user in zip(rows, demo):
+            with self.subTest(username=username):
+                self.assertEqual(full_name, user.get_full_name())
+                self.assertEqual(email, user.email)
+                self.assertTrue(user.check_password(password))
+
+    def test_content_table(self):
+        rows = self.table("| Compte | Articles publiés | Brouillons |")
+        self.assertEqual(len(rows), 5)
+        for username, published, drafts, following, followers, comments, likes in rows:
+            user = User.objects.get(username=username)
+            with self.subTest(username=username):
+                self.assertEqual(int(published), user.articles.filter(status=PUBLISHED).count())
+                self.assertEqual(int(drafts), user.articles.filter(status=DRAFT).count())
+                self.assertEqual(int(following), user.following.count())
+                self.assertEqual(int(followers), user.followers.count())
+                self.assertEqual(int(comments), Comment.objects.filter(author=user).count())
+                self.assertEqual(int(likes), Like.objects.filter(user=user).count())
+
+    def test_detail_table(self):
+        for username, published, draft, following in self.table("| Compte | Articles publiés | Brouillon | Suit |"):
+            user = User.objects.get(username=username)
+            with self.subTest(username=username):
+                expected = sorted(user.articles.filter(status=PUBLISHED).values_list("title", flat=True))
+                self.assertEqual(sorted(t.strip() for t in published.split(" ; ")), expected)
+                drafts = list(user.articles.filter(status=DRAFT).values_list("title", flat=True))
+                self.assertEqual([] if draft == "—" else [draft], drafts)
+                followed = sorted(f.following.username for f in user.following.all())
+                self.assertEqual(sorted(name.strip() for name in following.split(",")), followed)
+
+    def test_urls_used_in_the_document_exist(self):
+        text = self.DOC.read_text(encoding="utf-8")
+        for slug in ("bien-demarrer-avec-django-52", "djerba-en-cinq-etapes"):
+            self.assertTrue(Article.objects.filter(slug=slug).exists(), slug)
+        self.assertIn("AhmedEtHager (mot de passe personnel, non communiqué)", text)

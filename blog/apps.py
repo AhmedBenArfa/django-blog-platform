@@ -7,5 +7,6 @@ class BlogConfig(AppConfig):
     verbose_name = "Blog"
 
     def ready(self):
-        # Branche le nettoyage des images de couverture (voir signals.py).
-        from . import signals  # noqa: F401
+        # Branche le nettoyage des images de couverture (voir signals.py) et la
+        # fonction de recherche sans accents pour SQLite (voir search.py).
+        from . import search, signals  # noqa: F401

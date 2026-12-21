@@ -1,10 +1,11 @@
 {# Pagination Bootstrap réutilisable : à inclure dans toute page fournie par une ListView paginée. #}
+{# {% querystring page=… %} (Django 5.1+) garde les autres paramètres de l'adresse, comme la recherche ?q=… #}
 {% if is_paginated %}
 <nav aria-label="Pagination" class="mt-4">
     <ul class="pagination justify-content-center">
         {% if page_obj.has_previous %}
             <li class="page-item">
-                <a class="page-link" href="?page={{ page_obj.previous_page_number }}" aria-label="Page précédente">
+                <a class="page-link" href="{% querystring page=page_obj.previous_page_number %}" aria-label="Page précédente">
                     <i class="bi bi-chevron-left"></i>
                 </a>
             </li>
@@ -16,13 +17,13 @@
             {% if number == page_obj.number %}
                 <li class="page-item active" aria-current="page"><span class="page-link">{{ number }}</span></li>
             {% else %}
-                <li class="page-item"><a class="page-link" href="?page={{ number }}">{{ number }}</a></li>
+                <li class="page-item"><a class="page-link" href="{% querystring page=number %}">{{ number }}</a></li>
             {% endif %}
         {% endfor %}
 
         {% if page_obj.has_next %}
             <li class="page-item">
-                <a class="page-link" href="?page={{ page_obj.next_page_number }}" aria-label="Page suivante">
+                <a class="page-link" href="{% querystring page=page_obj.next_page_number %}" aria-label="Page suivante">
                     <i class="bi bi-chevron-right"></i>
                 </a>
             </li>

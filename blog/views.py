@@ -16,6 +16,7 @@ from accounts.models import Follow
 
 from .forms import ArticleForm, CommentForm
 from .models import Article, Comment, Like
+from .search import search_articles
 
 
 class ArticleListView(ListView):
@@ -34,6 +35,29 @@ class ArticleListView(ListView):
             .with_counts()
             .order_by("-created_at", "-pk")
         )
+
+
+class SearchView(ListView):
+    """Recherche dans le titre et le contenu des articles publiés (sans tenir compte des accents)."""
+
+    template_name = "blog/search.html"
+    context_object_name = "articles"
+    paginate_by = 6
+
+    def get_queryset(self):
+        self.query = self.request.GET.get("q", "").strip()[:100]
+        articles = (
+            Article.objects.published()
+            .select_related("author__profile")
+            .with_counts()
+            .order_by("-created_at", "-pk")
+        )
+        return search_articles(articles, self.query)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["query"] = self.query
+        return context
 
 
 class FeedView(LoginRequiredMixin, ListView):

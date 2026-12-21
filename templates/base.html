@@ -13,11 +13,17 @@
     <link rel="stylesheet"
           href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
+    <!-- Icône de l'onglet : SVG pour les navigateurs récents, ICO pour les autres -->
+    <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
+    <link rel="icon" href="{% static 'favicon.ico' %}" sizes="any">
+
     <!-- Ajustements propres au projet -->
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
     {% block extra_head %}{% endblock %}
 </head>
 <body class="d-flex flex-column min-vh-100 bg-body-tertiary">
+{# Nom de la route affichée, pour mettre en évidence le lien actif de la barre de navigation. #}
+{% with current=request.resolver_match.url_name %}
 
     <nav class="navbar navbar-expand-lg bg-dark border-bottom" data-bs-theme="dark">
         <div class="container">
@@ -32,24 +38,33 @@
             <div class="collapse navbar-collapse" id="mainNavbar">
                 <ul class="navbar-nav me-auto">
                     <li class="nav-item">
-                        <a class="nav-link" href="{% url 'home' %}">Accueil</a>
+                        <a class="nav-link {% if current == 'home' %}active{% endif %}"
+                           {% if current == 'home' %}aria-current="page"{% endif %} href="{% url 'home' %}">Accueil</a>
                     </li>
                     {% if user.is_authenticated %}
                         <li class="nav-item">
-                            <a class="nav-link" href="{% url 'feed' %}">
+                            <a class="nav-link {% if current == 'feed' %}active{% endif %}"
+                               {% if current == 'feed' %}aria-current="page"{% endif %} href="{% url 'feed' %}">
                                 <i class="bi bi-people"></i> Mes abonnements
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link" href="{% url 'my_articles' %}">Mes articles</a>
+                            <a class="nav-link {% if current == 'my_articles' %}active{% endif %}"
+                               {% if current == 'my_articles' %}aria-current="page"{% endif %} href="{% url 'my_articles' %}">Mes articles</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link" href="{% url 'article_create' %}">
+                            <a class="nav-link {% if current == 'article_create' %}active{% endif %}"
+                               {% if current == 'article_create' %}aria-current="page"{% endif %} href="{% url 'article_create' %}">
                                 <i class="bi bi-pencil-square"></i> Écrire
                             </a>
                         </li>
                     {% endif %}
                 </ul>
+                <form class="d-flex my-2 my-lg-0 me-lg-3" method="get" action="{% url 'search' %}" role="search">
+                    <label for="navbar-search" class="visually-hidden">Rechercher un article</label>
+                    <input class="form-control form-control-sm" type="search" name="q" id="navbar-search"
+                           placeholder="Rechercher…" maxlength="100" value="{% if current == 'search' %}{{ request.GET.q }}{% endif %}">
+                </form>
                 <ul class="navbar-nav align-items-lg-center gap-lg-2">
                     {% if user.is_authenticated %}
                         <li class="nav-item">
@@ -108,5 +123,6 @@
             integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
             crossorigin="anonymous"></script>
     {% block extra_js %}{% endblock %}
+{% endwith %}
 </body>
 </html>
