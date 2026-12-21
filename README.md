@@ -1,0 +1,336 @@
+# Plateforme de blog multi-utilisateurs
+
+Application web Django où chaque utilisateur peut publier des articles, commenter, aimer les articles des autres, gérer son profil et suivre ses auteurs préférés pour retrouver leurs publications dans un fil personnalisé.
+
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
+![Django](https://img.shields.io/badge/Django-5.2_LTS-092E20?logo=django&logoColor=white)
+![Bootstrap](https://img.shields.io/badge/Bootstrap-5.3-7952B3?logo=bootstrap&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-3-003B57?logo=sqlite&logoColor=white)
+
+> Projet d'apprentissage développé phase par phase. La feuille de route ci-dessous indique ce qui est déjà en place et ce qui reste à venir.
+
+---
+
+## Sommaire
+
+- [Fonctionnalités](#fonctionnalités)
+- [Feuille de route](#feuille-de-route)
+- [Stack technique](#stack-technique)
+- [Installation](#installation)
+- [Variables d'environnement](#variables-denvironnement)
+- [Structure du projet](#structure-du-projet)
+- [Modèle de données](#modèle-de-données)
+- [Règles métier](#règles-métier)
+- [Tests](#tests)
+- [Captures d'écran](#captures-décran)
+- [Auteur](#auteur)
+
+---
+
+## Fonctionnalités
+
+### Déjà disponibles
+
+- **Inscription** avec e-mail obligatoire et unique (insensible à la casse), prénom et nom facultatifs, puis connexion automatique.
+- **Connexion** avec retour vers la page demandée (paramètre `next`) et **déconnexion** sécurisée (requête POST avec jeton CSRF).
+- **Profil créé automatiquement** pour chaque nouvel utilisateur.
+- **Modèles de données complets** : profils, abonnements, articles, commentaires et « j'aime », avec contraintes en base de données.
+- **Slug d'article automatique** à partir du titre (accents supprimés, suffixe `-2`, `-3`… en cas de doublon).
+- **Interface d'administration** pour tous les modèles : listes, recherche, filtres, compteurs de « j'aime » et de commentaires.
+- **Interface en français** (Bootstrap 5.3, Bootstrap Icons), messages de confirmation affichés en alertes.
+
+### À venir
+
+- Gestion des articles (création, édition, suppression, brouillons, liste paginée).
+- Commentaires sous les articles.
+- « J'aime » en JavaScript, sans rechargement de la page.
+- Pages de profil publiques et modification du profil (bio, avatar).
+- Abonnements entre auteurs et fil « Mes abonnements ».
+- Recherche d'articles, pages d'erreur personnalisées, données de démonstration.
+
+---
+
+## Feuille de route
+
+- [x] **Phase 1 — Installation et configuration** : projet `config`, applications `accounts` et `blog`, réglages (SQLite, français, fuseau `Africa/Tunis`, fichiers statiques et médias, crispy-forms), clé secrète dans `.env`, gabarit de base Bootstrap.
+- [x] **Phase 2 — Modèles** : `Profile`, `Follow`, `Article`, `Comment`, `Like`, migrations, administration, signal de création du profil, tests des modèles.
+- [x] **Phase 3 — Authentification** : inscription, connexion, déconnexion en POST, templates Bootstrap + crispy.
+- [ ] **Phase 4 — Articles (CRUD)** : liste paginée, détail, création, édition, suppression, brouillons, permissions de l'auteur.
+- [ ] **Phase 5 — Commentaires** : formulaire sous l'article, affichage, suppression selon les règles métier.
+- [ ] **Phase 6 — « J'aime » en JavaScript** : vue JSON, `fetch` avec jeton CSRF, compteur mis à jour sans rechargement, fonctionnement sans JavaScript.
+- [ ] **Phase 7 — Profils** : page publique d'un auteur, modification de la bio et de l'avatar.
+- [ ] **Phase 8 — Abonnements** : suivre / ne plus suivre en `fetch`, listes d'abonnés et d'abonnements, fil des auteurs suivis.
+- [ ] **Phase 9 — Finitions** : recherche, pagination, pages 404/403, commande `seed_demo`, captures d'écran, tests finaux.
+
+---
+
+## Stack technique
+
+| Élément | Choix |
+|---|---|
+| Langage | Python 3.13 |
+| Framework | Django 5.2 LTS |
+| Base de données | SQLite |
+| Formulaires | Django Forms / ModelForms, `django-crispy-forms`, `crispy-bootstrap5` |
+| Interface | Bootstrap 5.3 et Bootstrap Icons (via CDN), `static/css/style.css` |
+| JavaScript | JavaScript natif (API `fetch`) — à partir de la phase 6 |
+| Images | Pillow (avatars et images de couverture) |
+| Configuration | `python-dotenv` (lecture du fichier `.env`) |
+
+Les versions exactes des dépendances sont figées dans [`requirements.txt`](requirements.txt).
+
+---
+
+## Installation
+
+**Prérequis** : Python 3.10 ou plus récent (minimum requis par Django 5.2 ; le projet est développé et testé avec Python 3.13) et Git.
+
+### Windows (PowerShell)
+
+```powershell
+# 1. Cloner le dépôt
+git clone https://github.com/AhmedBenArfa/django-blog-platform.git
+cd django-blog-platform
+
+# 2. Créer et activer l'environnement virtuel
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+# Si l'activation est refusée : Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+
+# 3. Installer les dépendances
+pip install -r requirements.txt
+
+# 4. Créer le fichier .env à partir du modèle
+Copy-Item .env.example .env
+
+# 5. Générer une clé secrète, puis la coller dans .env (DJANGO_SECRET_KEY=...)
+python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+
+# 6. Créer la base de données et un administrateur
+python manage.py migrate
+python manage.py createsuperuser
+
+# 7. Lancer le serveur de développement
+python manage.py runserver
+```
+
+### Linux / macOS
+
+```bash
+# 1. Cloner le dépôt
+git clone https://github.com/AhmedBenArfa/django-blog-platform.git
+cd django-blog-platform
+
+# 2. Créer et activer l'environnement virtuel
+python3 -m venv venv
+source venv/bin/activate
+
+# 3. Installer les dépendances
+pip install -r requirements.txt
+
+# 4. Créer le fichier .env à partir du modèle
+cp .env.example .env
+
+# 5. Générer une clé secrète, puis la coller dans .env (DJANGO_SECRET_KEY=...)
+python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+
+# 6. Créer la base de données et un administrateur
+python manage.py migrate
+python manage.py createsuperuser
+
+# 7. Lancer le serveur de développement
+python manage.py runserver
+```
+
+Le site est ensuite accessible sur <http://127.0.0.1:8000/>.
+
+| Page | Adresse |
+|---|---|
+| Accueil | `/` |
+| Inscription | `/comptes/inscription/` |
+| Connexion | `/comptes/connexion/` |
+| Déconnexion | `/comptes/deconnexion/` (POST uniquement, via le bouton de la barre de navigation) |
+| Administration | `/admin/` |
+
+---
+
+## Variables d'environnement
+
+Elles sont lues depuis le fichier `.env` à la racine du projet (ignoré par Git). Le fichier [`.env.example`](.env.example) sert de modèle.
+
+| Variable | Obligatoire | Valeur par défaut | Rôle |
+|---|---|---|---|
+| `DJANGO_SECRET_KEY` | Oui | — | Clé secrète de Django (signatures, sessions, jetons CSRF). Le projet refuse de démarrer si elle est absente. |
+| `DJANGO_DEBUG` | Non | `False` | Mode débogage. Mettre `True` en développement (pages d'erreur détaillées, fichiers statiques et médias servis par Django). |
+| `DJANGO_ALLOWED_HOSTS` | Non | *(vide)* | Noms d'hôte autorisés, séparés par des virgules, par exemple `localhost,127.0.0.1`. |
+
+---
+
+## Structure du projet
+
+```
+django-blog-platform/
+├── accounts/                # Comptes : profils, abonnements, authentification
+│   ├── migrations/
+│   ├── admin.py             # Administration de Profile et Follow
+│   ├── apps.py              # Branchement des signaux
+│   ├── forms.py             # Formulaire d'inscription
+│   ├── models.py            # Profile, Follow
+│   ├── signals.py           # Création automatique du profil
+│   ├── tests.py
+│   ├── urls.py              # inscription/, connexion/, deconnexion/
+│   └── views.py             # Inscription, connexion, déconnexion
+├── blog/                    # Articles, commentaires, « j'aime »
+│   ├── migrations/
+│   ├── admin.py
+│   ├── models.py            # Article, Comment, Like
+│   ├── tests.py
+│   └── urls.py
+├── config/                  # Configuration du projet
+│   ├── settings.py
+│   ├── urls.py
+│   ├── asgi.py
+│   └── wsgi.py
+├── static/
+│   └── css/style.css        # Ajustements visuels
+├── templates/
+│   ├── base.html            # Barre de navigation, messages, pied de page
+│   ├── accounts/            # login.html, signup.html
+│   └── blog/                # home.html
+├── .env.example             # Modèle du fichier .env
+├── .gitignore
+├── manage.py
+├── README.md
+└── requirements.txt
+```
+
+Les dossiers `media/` (fichiers envoyés par les utilisateurs), `venv/`, la base `db.sqlite3` et le fichier `.env` sont créés localement et ne sont pas versionnés.
+
+---
+
+## Modèle de données
+
+Le projet s'appuie sur le modèle `User` intégré de Django.
+
+```mermaid
+erDiagram
+    USER ||--|| PROFILE : "possède"
+    USER ||--o{ ARTICLE : "écrit"
+    USER ||--o{ COMMENT : "rédige"
+    USER ||--o{ LIKE : "donne"
+    USER ||--o{ FOLLOW : "suit (follower)"
+    USER ||--o{ FOLLOW : "est suivi (following)"
+    ARTICLE ||--o{ COMMENT : "reçoit"
+    ARTICLE ||--o{ LIKE : "reçoit"
+
+    USER {
+        int id PK
+        string username UK
+        string email
+        string first_name
+        string last_name
+    }
+    PROFILE {
+        int id PK
+        int user_id FK, UK
+        text bio "facultatif"
+        image avatar "facultatif, avatars/"
+        datetime created_at
+    }
+    FOLLOW {
+        int id PK
+        int follower_id FK
+        int following_id FK
+        datetime created_at
+    }
+    ARTICLE {
+        int id PK
+        int author_id FK
+        string title "200 caractères max"
+        string slug UK "généré depuis le titre"
+        text content
+        image cover_image "facultatif, covers/"
+        string status "draft (défaut) ou published"
+        datetime created_at
+        datetime updated_at
+    }
+    COMMENT {
+        int id PK
+        int article_id FK
+        int author_id FK
+        text content
+        datetime created_at
+    }
+    LIKE {
+        int id PK
+        int user_id FK
+        int article_id FK
+        datetime created_at
+    }
+```
+
+**Contraintes en base de données**
+
+| Modèle | Contrainte | Effet |
+|---|---|---|
+| `Follow` | `unique_follow` (`follower`, `following`) | On ne suit qu'une fois le même auteur. |
+| `Follow` | `prevent_self_follow` (`follower ≠ following`) | On ne peut pas se suivre soi-même. |
+| `Like` | `unique_like` (`user`, `article`) | Un utilisateur n'aime qu'une fois un article. |
+| `Article` | `slug` unique | Chaque article a une adresse distincte. |
+
+La suppression d'un utilisateur ou d'un article supprime en cascade les objets qui en dépendent (profil, articles, commentaires, « j'aime », abonnements).
+
+---
+
+## Règles métier
+
+- Un visiteur non connecté peut lire les articles publiés, les commentaires et les profils.
+- Seul un utilisateur connecté peut écrire, commenter, aimer et suivre.
+- Seul l'auteur peut modifier ou supprimer son article (sinon erreur 403), après une page de confirmation pour la suppression.
+- Un commentaire peut être supprimé par son auteur ou par l'auteur de l'article.
+- Les brouillons ne sont visibles que par leur auteur ; pour tout autre utilisateur, la page renvoie une erreur 404.
+- « J'aime » et « suivre » fonctionnent en bascule : un second clic annule l'action.
+- On ne peut pas se suivre soi-même.
+- Toute action qui modifie des données passe par une requête POST protégée par un jeton CSRF.
+
+Les contraintes de données (unicité des « j'aime » et des abonnements, interdiction de se suivre soi-même) sont déjà appliquées ; les autres règles sont mises en place au fil des phases de la feuille de route.
+
+---
+
+## Tests
+
+Chaque application possède son fichier de tests (`accounts/tests.py`, `blog/tests.py`), écrit avec `django.test.TestCase`. Ils couvrent notamment la création automatique du profil, la génération et l'unicité des slugs, les contraintes des modèles, l'administration, l'inscription, la connexion et la déconnexion.
+
+```bash
+# Vérification de la configuration
+python manage.py check
+
+# Tous les tests
+python manage.py test
+
+# Les tests d'une seule application, avec le détail
+python manage.py test accounts -v 2
+```
+
+---
+
+## Captures d'écran
+
+Les captures seront ajoutées lors de la phase 9, dans le dossier `docs/screenshots/`.
+
+| Page | Capture |
+|---|---|
+| Accueil et liste des articles | *à venir* |
+| Détail d'un article (commentaires, « j'aime ») | *à venir* |
+| Rédaction d'un article | *à venir* |
+| Profil d'un auteur | *à venir* |
+| Fil « Mes abonnements » | *à venir* |
+
+---
+
+## Auteur
+
+**Ahmed Ben Arfa**
+
+- GitHub : [github.com/AhmedBenArfa](https://github.com/AhmedBenArfa)
+- LinkedIn : [linkedin.com/in/ahmedbenarfa](https://www.linkedin.com/in/ahmedbenarfa)
