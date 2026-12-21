@@ -119,9 +119,27 @@ python manage.py createsuperuser
 # 7. (Facultatif) Générer des données de démonstration
 python manage.py seed_demo
 
-# 8. Lancer le serveur de développement
+# 8. Vérifier que tout fonctionne (facultatif)
+python manage.py test
+
+# 9. Lancer le serveur de développement
 python manage.py runserver
 ```
+
+### Windows (invite de commandes cmd.exe)
+
+Seules trois commandes diffèrent de PowerShell. Les autres sont identiques, à partir de l'étape 3.
+
+```bat
+:: 2. Activer l'environnement virtuel (Activate.ps1 ne fonctionne pas dans cmd.exe)
+python -m venv venv
+venv\Scripts\activate.bat
+
+:: 4. Créer le fichier .env à partir du modèle
+copy .env.example .env
+```
+
+L'invite doit commencer par `(venv)` une fois l'environnement activé. Sinon, la commande `python manage.py …` utilise le Python du système, et l'erreur `No module named 'dotenv'` apparaît.
 
 ### Linux / macOS
 
@@ -150,7 +168,10 @@ python manage.py createsuperuser
 # 7. (Facultatif) Générer des données de démonstration
 python manage.py seed_demo
 
-# 8. Lancer le serveur de développement
+# 8. Vérifier que tout fonctionne (facultatif)
+python manage.py test
+
+# 9. Lancer le serveur de développement
 python manage.py runserver
 ```
 

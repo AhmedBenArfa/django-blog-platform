@@ -1,0 +1,8 @@
+# Copie d'une bibliothèque tierce (Mermaid) : conservée octet pour octet, sans conversion
+# des fins de ligne, pour que son empreinte SHA-256 reste vérifiable après un clone.
+scripts/vendor/** -text
+
+# Fichiers binaires (documentation PDF, captures d'écran, icônes).
+*.pdf binary
+*.png binary
+*.ico binary
