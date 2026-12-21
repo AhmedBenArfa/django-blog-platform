@@ -6,6 +6,10 @@ Projet réalisé en binôme par **Ahmed Ben Arfa** et **Hager Khlas** dans le ca
 
 [← Retour au README du projet](../README.md)
 
+## Pour commencer
+
+- [Démarrage rapide](demarrage-rapide.md) : lancer le site après un téléchargement depuis GitHub, avec les données fictives de `seed_demo` (aussi au début du PDF complet et dans [`pdf/demarrage-rapide.pdf`](pdf/demarrage-rapide.pdf)).
+
 ## Phases
 
 | Phase | Document | Contenu |
@@ -24,8 +28,8 @@ Projet réalisé en binôme par **Ahmed Ben Arfa** et **Hager Khlas** dans le ca
 
 Tous les documents existent aussi en PDF dans le dossier [`pdf/`](pdf/) :
 
-- [`documentation-complete.pdf`](pdf/documentation-complete.pdf) : page de garde, table des matières avec numéros de page et liens, toutes les phases dans l'ordre, puis le guide de démonstration et le plan du site ;
-- un PDF par phase (`phase-1-installation.pdf`, …), `guide-demo.pdf`, `plan-du-site.pdf` et [`comptes-de-demonstration.pdf`](pdf/comptes-de-demonstration.pdf).
+- [`documentation-complete.pdf`](pdf/documentation-complete.pdf) : page de garde, table des matières avec numéros de page et liens, le démarrage rapide, toutes les phases dans l'ordre, puis le guide de démonstration et le plan du site ;
+- `demarrage-rapide.pdf`, un PDF par phase (`phase-1-installation.pdf`, …), `guide-demo.pdf`, `plan-du-site.pdf` et [`comptes-de-demonstration.pdf`](pdf/comptes-de-demonstration.pdf).
 
 Pour les régénérer, depuis la racine du projet (environnement virtuel activé) :
 

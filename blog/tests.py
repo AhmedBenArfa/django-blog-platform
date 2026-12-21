@@ -1248,3 +1248,27 @@ class SiteMapDocumentTests(TempMediaRootMixin, TestCase):
         for url in re.findall(r"<http://127\.0\.0\.1:8000(/[^>]*)>", self.DOC.read_text(encoding="utf-8")):
             with self.subTest(url=url):
                 self.assertIn(f"<http://127.0.0.1:8000{url}>", readme)
+
+
+@override_settings(DEBUG=True)
+class QuickStartDocumentTests(TestCase):
+    """docs/demarrage-rapide.md et sa copie dans le README restent exacts et identiques."""
+
+    DOC = Path(settings.BASE_DIR) / "docs" / "demarrage-rapide.md"
+    README = Path(settings.BASE_DIR) / "README.md"
+
+    def test_seed_message_matches_command_output(self):
+        out = StringIO()
+        call_command("seed_demo", "--no-images", stdout=out)
+        first_line = out.getvalue().splitlines()[0]
+        self.assertIn(f"`{first_line}`", self.DOC.read_text(encoding="utf-8"))
+
+    def test_demo_password_works(self):
+        call_command("seed_demo", "--no-images", stdout=StringIO())
+        self.assertIn("`demo-blog-2026`", self.DOC.read_text(encoding="utf-8"))
+        self.assertTrue(User.objects.get(username="youssef").check_password("demo-blog-2026"))
+
+    def test_readme_contains_the_same_commands(self):
+        doc = self.DOC.read_text(encoding="utf-8")
+        steps = doc.split("```bat\n", 1)[1].split("```", 1)[0]
+        self.assertIn(steps, self.README.read_text(encoding="utf-8"))

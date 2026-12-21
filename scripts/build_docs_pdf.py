@@ -7,11 +7,11 @@ Utilisation (depuis la racine du projet, environnement virtuel activé) :
     python scripts/build_docs_pdf.py --force    # régénère tous les PDF
 
 Produit :
-  - un PDF par fichier docs/phase-N-*.md, plus guide-demo.pdf, plan-du-site.pdf et
+  - un PDF par fichier docs/phase-N-*.md, plus demarrage-rapide.pdf, guide-demo.pdf, plan-du-site.pdf et
     comptes-de-demonstration.pdf ;
   - documentation-complete.pdf : page de garde, table des matières (avec numéros
-    de page et liens), toutes les phases dans l'ordre, le guide de démonstration, puis
-    le plan du site en annexe.
+    de page et liens), le démarrage rapide, toutes les phases dans l'ordre, le guide de
+    démonstration, puis le plan du site en annexe.
 
 Génération déterministe :
   - la date (page de garde et métadonnées) est celle du dernier commit qui a modifié les
@@ -68,6 +68,8 @@ MERMAID_VERSION = "11.17.2"
 MERMAID_JS = SCRIPT_PATH.parent / "vendor" / "mermaid" / "mermaid.min.js"  # copie locale (licence MIT)
 MANIFEST = OUTPUT_DIR / "build-manifest.json"
 COMPLETE_PDF = "documentation-complete.pdf"
+# Documents placés au début de la documentation complète, avant les phases.
+FRONT_DOCS = ("demarrage-rapide",)
 # Annexes de la documentation complète, placées après le guide de démonstration.
 APPENDIX_DOCS = ("plan-du-site",)
 # Documents qui ont leur propre PDF mais ne font pas partie de la documentation complète.
@@ -114,7 +116,8 @@ def collect_documents() -> list[Document]:
         return int(re.match(r"phase-(\d+)-", path.name).group(1))
 
     phases = sorted(DOCS_DIR.glob("phase-*.md"), key=phase_number)
-    documents = [Document(key=p.stem, path=p) for p in phases]
+    documents = [Document(key=key, path=DOCS_DIR / f"{key}.md") for key in FRONT_DOCS if (DOCS_DIR / f"{key}.md").exists()]
+    documents += [Document(key=p.stem, path=p) for p in phases]
     guide = DOCS_DIR / "guide-demo.md"
     if guide.exists():
         documents.append(Document(key=guide.stem, path=guide))
