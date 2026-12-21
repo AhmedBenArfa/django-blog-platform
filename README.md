@@ -22,6 +22,7 @@ Application web Django où chaque utilisateur peut publier des articles, comment
 - [Modèle de données](#modèle-de-données)
 - [Règles métier](#règles-métier)
 - [Tests](#tests)
+- [Documentation](#documentation)
 - [Captures d'écran](#captures-décran)
 - [Auteur](#auteur)
 
@@ -311,6 +312,12 @@ python manage.py test
 # Les tests d'une seule application, avec le détail
 python manage.py test accounts -v 2
 ```
+
+---
+
+## Documentation
+
+Une documentation détaillée, rédigée phase par phase, se trouve dans le dossier [`docs/`](docs/README.md) : explication du code, notions Django, commandes, scénarios de test et questions possibles à l'oral. Un [guide de démonstration](docs/guide-demo.md) décrit un parcours complet de l'application.
 
 ---
 

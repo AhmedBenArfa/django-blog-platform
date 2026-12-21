@@ -1,0 +1,54 @@
+# Guide de démonstration
+
+[← Sommaire de la documentation](README.md)
+
+Parcours complet de l'application, à dérouler devant un public. Il est complété à chaque phase : seules les fonctionnalités déjà réalisées y figurent.
+
+## Préparation (avant la présentation)
+
+```powershell
+cd django-blog-platform
+.\venv\Scripts\Activate.ps1
+python manage.py migrate
+python manage.py test          # montrer que tous les tests passent
+python manage.py createsuperuser
+python manage.py runserver
+```
+
+Préparer deux fenêtres de navigateur : une fenêtre normale et une fenêtre de navigation privée. On peut ainsi être connecté avec deux comptes différents en même temps.
+
+Comptes utilisés dans ce guide :
+
+| Compte | Rôle |
+|---|---|
+| `admin` | Superutilisateur créé avec `createsuperuser` |
+| `alice` | Créé pendant la démonstration (fenêtre normale) |
+| `bob` | Créé pendant la démonstration (fenêtre privée) |
+
+## 1. Présentation générale (phase 1)
+
+1. Ouvrir <http://127.0.0.1:8000/> : interface en français, Bootstrap, barre de navigation, pied de page.
+2. Réduire la fenêtre : la barre de navigation se replie (affichage adapté aux mobiles).
+3. Montrer `.env.example` et expliquer que la clé secrète n'est jamais dans le dépôt.
+
+## 2. Inscription et connexion (phase 3)
+
+1. Fenêtre normale : **Inscription**.
+   - Montrer une erreur : mots de passe différents, puis mot de passe `12345678` (refusé car trop courant et entièrement numérique).
+   - Créer le compte `alice` avec l'e-mail `alice@exemple.com` : connexion automatique et message de bienvenue.
+2. Fenêtre privée : essayer de créer `bob` avec l'e-mail `ALICE@exemple.com` → « Un compte utilise déjà cette adresse e-mail. ». Créer ensuite `bob` avec `bob@exemple.com`.
+3. Fenêtre normale : **Déconnexion** (message de confirmation), puis **Connexion** avec `alice`.
+4. Montrer que l'adresse `/comptes/deconnexion/` ouverte directement (GET) renvoie une erreur 405 : la déconnexion n'est possible qu'en POST.
+
+## 3. Administration et modèles (phase 2)
+
+1. Se connecter sur <http://127.0.0.1:8000/admin/> avec `admin`.
+2. *Comptes › Profils* : `admin`, `alice` et `bob` ont chacun un profil créé automatiquement.
+3. *Blog › Articles* : créer un article « Été à Tunis » → slug `ete-a-tunis`, statut « Brouillon » par défaut. Créer un second article de même titre → `ete-a-tunis-2`.
+4. *Comptes › Abonnements* : essayer d'abonner `alice` à elle-même → refusé par la contrainte de la base.
+5. *Blog › J'aime* : ajouter deux fois le même « j'aime » → le second est refusé.
+
+## 4. Pour conclure
+
+- Revenir au terminal : `python manage.py test` → tous les tests passent.
+- Montrer la feuille de route du [README](../README.md) : les phases réalisées et celles à venir.

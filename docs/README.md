@@ -1,0 +1,23 @@
+# Documentation du projet
+
+Documentation détaillée de la plateforme de blog, rédigée phase par phase. Chaque fichier de phase suit le même plan : objectif, fichiers, explication du code, notions Django, commandes, démonstration, tests et questions possibles à l'oral.
+
+[← Retour au README du projet](../README.md)
+
+## Phases
+
+| Phase | Document | Contenu |
+|---|---|---|
+| 1 | [Installation et configuration](phase-1-installation.md) | Projet, applications, réglages, `.env`, gabarit Bootstrap |
+| 2 | [Modèles de données](phase-2-modeles.md) | Profils, abonnements, articles, commentaires, « j'aime », contraintes, signal, administration |
+| 3 | [Authentification](phase-3-authentification.md) | Inscription, connexion, déconnexion, CSRF, crispy-forms |
+| 4 | Articles | *à venir* |
+| 5 | Commentaires | *à venir* |
+| 6 | « J'aime » en JavaScript | *à venir* |
+| 7 | Profils | *à venir* |
+| 8 | Abonnements | *à venir* |
+| 9 | Finitions | *à venir* |
+
+## Démonstration
+
+- [Guide de démonstration](guide-demo.md) : parcours complet de l'application, à suivre pas à pas lors d'une présentation.
