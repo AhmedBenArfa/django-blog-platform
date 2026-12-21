@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load crispy_forms_tags %}
+
+{% block title %}Connexion{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h1 class="h3 mb-4"><i class="bi bi-box-arrow-in-right text-primary"></i> Connexion</h1>
+
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    {{ form|crispy }}
+                    {# Après connexion, on renvoie l'utilisateur vers la page demandée. #}
+                    <input type="hidden" name="next" value="{{ next }}">
+                    <button type="submit" class="btn btn-primary w-100">Se connecter</button>
+                </form>
+
+                <p class="text-center text-muted mt-4 mb-0">
+                    Pas encore de compte ?
+                    <a href="{% url 'signup' %}">Inscrivez-vous</a>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -127,7 +127,7 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 # --- Authentification ---------------------------------------------------------
 
-# Noms d'URL : les routes "login" seront créées à la phase 3.
+# Noms d'URL définis dans accounts/urls.py et blog/urls.py.
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "home"
 LOGOUT_REDIRECT_URL = "home"
