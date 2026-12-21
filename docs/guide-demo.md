@@ -115,7 +115,16 @@ Comptes utilisés dans ce guide :
 5. Fenêtre privée (bob) : ouvrir la page d'alice → pas de bouton « Modifier mon profil ». La page de bob affiche son initiale à la place d'un avatar.
 6. Montrer qu'une image de plus de 2 Mo est refusée avec un message clair.
 
-## 8. Pour conclure
+## 8. Abonnements (phase 8)
+
+1. Fenêtre privée (bob) : **Mes abonnements** → « Vous ne suivez encore personne. ».
+2. Ouvrir la page d'alice et cliquer sur **Suivre** : le bouton devient « Abonné » et le compteur passe à « 1 abonné », **sans rechargement** (montrer la requête `suivre/` dans l'onglet Réseau).
+3. **Mes abonnements** : l'article publié d'alice apparaît ; ses brouillons, non.
+4. Sur la page d'alice, cliquer sur **abonné** → la liste de ses abonnés affiche bob ; onglet **Abonnements** pour la liste inverse.
+5. Fenêtre normale (alice) : sur sa propre page, pas de bouton « Suivre » (on ne peut pas se suivre soi-même).
+6. Cliquer de nouveau sur « Abonné » en bob : l'abonnement est retiré et le fil se vide.
+
+## 9. Pour conclure
 
 - Revenir au terminal : `python manage.py test` → tous les tests passent.
 - Montrer la feuille de route du [README](../README.md) : les phases réalisées et celles à venir.

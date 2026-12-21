@@ -5,13 +5,11 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
-from accounts.views import ProfileDetailView
-
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("comptes/", include("accounts.urls")),
-    # Page publique d'un auteur (le nom d'utilisateur peut contenir @ . + - _).
-    path("auteurs/<str:username>/", ProfileDetailView.as_view(), name="profile_detail"),
+    # Pages publiques des auteurs : profil, abonnés, abonnements, bouton « Suivre ».
+    path("auteurs/", include("accounts.author_urls")),
     path("", include("blog.urls")),
 ]
 

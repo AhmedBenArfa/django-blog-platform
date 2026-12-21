@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{# Une seule page pour les deux listes : relation vaut "followers" (abonnés) ou "following" (abonnements). #}
+{% block title %}{% if relation == "followers" %}Abonnés{% else %}Abonnements{% endif %} de {{ author.username }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <a href="{% url 'profile_detail' author.username %}" class="btn btn-link px-0 mb-2">
+            <i class="bi bi-arrow-left"></i> Profil de {{ author.username }}
+        </a>
+
+        <div class="d-flex align-items-center gap-3 mb-3">
+            {% include "includes/avatar.html" with avatar_user=author size=48 %}
+            <h1 class="h3 mb-0">
+                {% if relation == "followers" %}Abonnés{% else %}Abonnements{% endif %} de {{ author.username }}
+            </h1>
+        </div>
+
+        <ul class="nav nav-tabs mb-3">
+            <li class="nav-item">
+                <a class="nav-link {% if relation == 'followers' %}active{% endif %}"
+                   {% if relation == 'followers' %}aria-current="page"{% endif %}
+                   href="{% url 'followers_list' author.username %}">
+                    Abonnés <span class="badge text-bg-secondary">{{ author.followers_count }}</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if relation == 'following' %}active{% endif %}"
+                   {% if relation == 'following' %}aria-current="page"{% endif %}
+                   href="{% url 'following_list' author.username %}">
+                    Abonnements <span class="badge text-bg-secondary">{{ author.following_count }}</span>
+                </a>
+            </li>
+        </ul>
+
+        {% if people %}
+            <ul class="list-group shadow-sm">
+                {% for person, since in people %}
+                    <li class="list-group-item d-flex align-items-center gap-3">
+                        {% include "includes/avatar.html" with avatar_user=person size=40 %}
+                        <div class="flex-grow-1">
+                            <a href="{% url 'profile_detail' person.username %}" class="fw-semibold text-decoration-none">
+                                {{ person.username }}</a>
+                            {% if person.get_full_name %}
+                                <span class="text-muted">· {{ person.get_full_name }}</span>
+                            {% endif %}
+                        </div>
+                        <small class="text-muted text-nowrap">depuis le {{ since|date:"j F Y" }}</small>
+                    </li>
+                {% endfor %}
+            </ul>
+
+            {% include "includes/pagination.html" %}
+        {% else %}
+            <div class="text-center text-muted py-5 bg-white rounded-3 shadow-sm">
+                <i class="bi bi-people display-4"></i>
+                <p class="mt-3 mb-0">
+                    {% if relation == "followers" %}
+                        Personne ne suit encore {{ author.username }}.
+                    {% else %}
+                        {{ author.username }} ne suit encore personne.
+                    {% endif %}
+                </p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Profil de {{ author.username }}{% endblock %}
 
@@ -19,6 +20,21 @@
                     <a href="{% url 'profile_edit' %}" class="btn btn-outline-primary btn-sm">
                         <i class="bi bi-pencil"></i> Modifier mon profil
                     </a>
+                {% elif user.is_authenticated %}
+                    {# Sans JavaScript : formulaire POST classique. Avec follow.js : envoi par fetch. #}
+                    <form method="post" action="{% url 'toggle_follow' author.username %}" data-follow-form>
+                        {% csrf_token %}
+                        <button type="submit"
+                                class="btn btn-sm {% if author.is_followed %}btn-primary{% else %}btn-outline-primary{% endif %}"
+                                aria-pressed="{{ author.is_followed|yesno:'true,false' }}">
+                            <i class="bi {% if author.is_followed %}bi-person-check-fill{% else %}bi-person-plus{% endif %}" aria-hidden="true"></i>
+                            <span data-follow-label>{% if author.is_followed %}Abonné{% else %}Suivre{% endif %}</span>
+                        </button>
+                    </form>
+                {% else %}
+                    <a href="{% url 'login' %}?next={{ request.path|urlencode }}" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-person-plus" aria-hidden="true"></i> Suivre
+                    </a>
                 {% endif %}
             </div>
 
@@ -37,14 +53,16 @@
                     <div class="h5 mb-0" data-stat="articles">{{ author.published_count }}</div>
                     <div class="small text-muted">{# En français, 0 et 1 sont au singulier (pluralize de Django mettrait « 0 articles »). #}article{% if author.published_count > 1 %}s{% endif %} publié{% if author.published_count > 1 %}s{% endif %}</div>
                 </div>
-                <div class="profile-stat border rounded-3 px-3 py-2">
-                    <div class="h5 mb-0" data-stat="followers">{{ author.followers_count }}</div>
-                    <div class="small text-muted">abonné{% if author.followers_count > 1 %}s{% endif %}</div>
-                </div>
-                <div class="profile-stat border rounded-3 px-3 py-2">
+                <a href="{% url 'followers_list' author.username %}"
+                   class="profile-stat border rounded-3 px-3 py-2 text-decoration-none text-body">
+                    <div class="h5 mb-0" data-stat="followers" aria-live="polite">{{ author.followers_count }}</div>
+                    <div class="small text-muted" data-stat-label="followers">abonné{% if author.followers_count > 1 %}s{% endif %}</div>
+                </a>
+                <a href="{% url 'following_list' author.username %}"
+                   class="profile-stat border rounded-3 px-3 py-2 text-decoration-none text-body">
                     <div class="h5 mb-0" data-stat="following">{{ author.following_count }}</div>
                     <div class="small text-muted">abonnement{% if author.following_count > 1 %}s{% endif %}</div>
-                </div>
+                </a>
             </div>
         </div>
     </div>
@@ -71,4 +89,8 @@
         {% endif %}
     </div>
 {% endif %}
+{% endblock %}
+
+{% block extra_js %}
+    <script src="{% static 'js/follow.js' %}" defer></script>
 {% endblock %}

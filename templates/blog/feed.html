@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Mes abonnements{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h1 class="h2 mb-1"><i class="bi bi-people"></i> Mes abonnements</h1>
+    <p class="text-muted mb-0">Les derniers articles publiés par les auteurs que vous suivez.</p>
+</div>
+
+{% if articles %}
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+        {% for article in articles %}
+            <div class="col">
+                {% include "blog/_article_card.html" %}
+            </div>
+        {% endfor %}
+    </div>
+
+    {% include "includes/pagination.html" %}
+{% else %}
+    <div class="text-center text-muted py-5 bg-white rounded-3 shadow-sm">
+        <i class="bi bi-person-plus display-4"></i>
+        {% if following_count %}
+            <p class="mt-3 mb-0">Les auteurs que vous suivez n'ont encore publié aucun article.</p>
+        {% else %}
+            <p class="mt-3 mb-0">Vous ne suivez encore personne.</p>
+            <p class="mb-0">Ouvrez la page d'un auteur et cliquez sur « Suivre » pour retrouver ses articles ici.</p>
+        {% endif %}
+        <a href="{% url 'home' %}" class="btn btn-primary mt-3">Découvrir des articles</a>
+    </div>
+{% endif %}
+{% endblock %}

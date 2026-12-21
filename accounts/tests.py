@@ -1,12 +1,15 @@
 import os
+from datetime import timedelta
 from io import BytesIO
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
+from django.contrib.staticfiles import finders
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse, reverse_lazy
+from django.utils import timezone
 from PIL import Image
 
 from blog.models import Article, Comment
@@ -519,3 +522,177 @@ class ProfileNameUpdateTests(ProfileTestCase):
                 form.save()
         self.alice.refresh_from_db()
         self.assertEqual(self.alice.get_full_name(), "Alice Martin")
+
+
+class FollowViewTests(ProfileTestCase):
+    """Vue toggle_follow : bascule, réponses JSON, secours sans JavaScript, refus."""
+
+    FETCH = {"HTTP_X_REQUESTED_WITH": "XMLHttpRequest", "HTTP_ACCEPT": "application/json"}
+
+    def follow_url(self, user):
+        return reverse("toggle_follow", args=[user.username])
+
+    def test_fetch_toggle_returns_json(self):
+        self.client.force_login(self.carol)
+        # bob est déjà suivi par alice : 1 abonné, puis 2 avec carol.
+        first = self.client.post(self.follow_url(self.bob), **self.FETCH)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.json(), {"following": True, "followers_count": 2})
+        self.assertTrue(Follow.objects.filter(follower=self.carol, following=self.bob).exists())
+        second = self.client.post(self.follow_url(self.bob), **self.FETCH)
+        self.assertEqual(second.json(), {"following": False, "followers_count": 1})
+        self.assertFalse(Follow.objects.filter(follower=self.carol, following=self.bob).exists())
+
+    def test_fallback_without_javascript(self):
+        self.client.force_login(self.carol)
+        response = self.client.post(self.follow_url(self.bob), follow=True)
+        self.assertRedirects(response, self.profile_url(self.bob))
+        self.assertContains(response, "Vous suivez maintenant bob.")
+        response = self.client.post(self.follow_url(self.bob), follow=True)
+        self.assertContains(response, "Vous ne suivez plus bob.")
+
+    def test_cannot_follow_self(self):
+        self.client.force_login(self.bob)
+        response = self.client.post(self.follow_url(self.bob), **self.FETCH)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), {"error": "Vous ne pouvez pas vous suivre vous-même."})
+        response = self.client.post(self.follow_url(self.bob), follow=True)
+        self.assertRedirects(response, self.profile_url(self.bob))
+        self.assertContains(response, "Vous ne pouvez pas vous suivre vous-même.")
+        self.assertFalse(Follow.objects.filter(follower=self.bob, following=self.bob).exists())
+
+    def test_anonymous_fetch_gets_401_with_login_url(self):
+        response = self.client.post(self.follow_url(self.bob), **self.FETCH)
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json()["login_url"], f"{reverse('login')}?next=%2Fauteurs%2Fbob%2F")
+
+    def test_anonymous_without_javascript_is_redirected_to_login(self):
+        response = self.client.post(self.follow_url(self.bob))
+        self.assertRedirects(
+            response, f"{reverse('login')}?next={self.profile_url(self.bob)}", fetch_redirect_response=False
+        )
+
+    def test_get_is_not_allowed(self):
+        self.client.force_login(self.carol)
+        self.assertEqual(self.client.get(self.follow_url(self.bob)).status_code, 405)
+        self.assertFalse(Follow.objects.filter(follower=self.carol, following=self.bob).exists())
+
+    def test_unknown_or_inactive_user_returns_404(self):
+        self.client.force_login(self.carol)
+        self.assertEqual(self.client.post("/auteurs/inconnu/suivre/", **self.FETCH).status_code, 404)
+        User.objects.filter(pk=self.bob.pk).update(is_active=False)
+        self.assertEqual(self.client.post(self.follow_url(self.bob), **self.FETCH).status_code, 404)
+
+    def test_csrf_token_is_required(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.carol)
+        self.assertEqual(client.post(self.follow_url(self.bob), **self.FETCH).status_code, 403)
+        token = client.get(self.profile_url(self.bob)).context["csrf_token"]
+        response = client.post(self.follow_url(self.bob), HTTP_X_CSRFTOKEN=str(token), **self.FETCH)
+        self.assertEqual(response.json()["following"], True)
+
+    def test_inactive_followers_are_not_counted(self):
+        User.objects.filter(pk=self.carol.pk).update(is_active=False)
+        self.client.force_login(self.bob)
+        # alice : suivie par bob et carol (désactivée). bob arrête puis reprend son abonnement.
+        self.client.post(self.follow_url(self.alice), **self.FETCH)
+        response = self.client.post(self.follow_url(self.alice), **self.FETCH)
+        self.assertEqual(response.json(), {"following": True, "followers_count": 1})
+
+
+class FollowButtonTests(ProfileTestCase):
+    """Bouton « Suivre » de la page publique d'un auteur."""
+
+    def test_anonymous_sees_login_link(self):
+        response = self.client.get(self.profile_url(self.alice))
+        self.assertNotContains(response, "data-follow-form")
+        self.assertContains(response, f"{reverse('login')}?next=/auteurs/alice/")
+
+    def test_no_button_on_own_profile(self):
+        self.client.force_login(self.alice)
+        response = self.client.get(self.profile_url(self.alice))
+        self.assertNotContains(response, "data-follow-form")
+        self.assertContains(response, reverse("profile_edit"))
+
+    def test_button_state_when_not_following(self):
+        self.client.force_login(self.carol)  # carol ne suit pas bob
+        response = self.client.get(self.profile_url(self.bob))
+        self.assertContains(response, "data-follow-form")
+        self.assertContains(response, 'aria-pressed="false"')
+        self.assertContains(response, "<span data-follow-label>Suivre</span>", html=False)
+        self.assertFalse(response.context["author"].is_followed)
+
+    def test_button_state_when_following(self):
+        self.client.force_login(self.bob)  # bob suit alice
+        response = self.client.get(self.profile_url(self.alice))
+        self.assertContains(response, 'aria-pressed="true"')
+        self.assertContains(response, "<span data-follow-label>Abonné</span>", html=False)
+        self.assertTrue(response.context["author"].is_followed)
+
+    def test_script_and_statistic_links(self):
+        response = self.client.get(self.profile_url(self.alice))
+        self.assertContains(response, "js/follow.js")
+        self.assertIsNotNone(finders.find("js/follow.js"))
+        self.assertContains(response, f'href="{reverse("followers_list", args=["alice"])}"')
+        self.assertContains(response, f'href="{reverse("following_list", args=["alice"])}"')
+
+    def test_inactive_followers_not_counted_on_profile(self):
+        User.objects.filter(pk=self.carol.pk).update(is_active=False)
+        self.assertEqual(self.client.get(self.profile_url(self.alice)).context["author"].followers_count, 1)
+
+
+class FollowListViewTests(ProfileTestCase):
+    """Listes publiques des abonnés et des abonnements."""
+
+    def followers_url(self, user):
+        return reverse("followers_list", args=[user.username])
+
+    def following_url(self, user):
+        return reverse("following_list", args=[user.username])
+
+    def people(self, response):
+        return [person.username for person, _since in response.context["people"]]
+
+    def test_followers_list_newest_first(self):
+        Follow.objects.filter(follower=self.bob).update(created_at=timezone.now() - timedelta(days=1))
+        response = self.client.get(self.followers_url(self.alice))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.people(response), ["carol", "bob"])
+        self.assertContains(response, f'href="{self.profile_url(self.bob)}"')
+
+    def test_following_list(self):
+        response = self.client.get(self.following_url(self.alice))
+        self.assertEqual(self.people(response), ["bob"])
+        self.assertContains(response, 'aria-current="page"')
+
+    def test_inactive_users_are_hidden(self):
+        User.objects.filter(pk=self.carol.pk).update(is_active=False)
+        self.assertEqual(self.people(self.client.get(self.followers_url(self.alice))), ["bob"])
+
+    def test_empty_states(self):
+        self.assertContains(self.client.get(self.followers_url(self.carol)), "Personne ne suit encore carol.")
+        dan = User.objects.create_user("dan", password="x")
+        self.assertContains(self.client.get(self.following_url(dan)), "dan ne suit encore personne.")
+
+    def test_unknown_user_returns_404(self):
+        self.assertEqual(self.client.get("/auteurs/inconnu/abonnes/").status_code, 404)
+
+    def test_pagination_twenty_per_page(self):
+        for i in range(20):
+            follower = User.objects.create_user(username=f"lecteur{i}", password="x")
+            Follow.objects.create(follower=follower, following=self.carol)
+        # carol a maintenant 20 abonnés : une seule page ; le 21e crée une page 2.
+        page1 = self.client.get(self.followers_url(self.carol))
+        self.assertEqual(len(page1.context["people"]), 20)
+        self.assertFalse(page1.context["is_paginated"])  # exactement 20 : une seule page
+        Follow.objects.create(follower=User.objects.create_user("lecteur20", password="x"), following=self.carol)
+        page2 = self.client.get(self.followers_url(self.carol), {"page": 2})
+        self.assertEqual(len(page2.context["people"]), 1)
+
+    def test_constant_number_of_queries(self):
+        for i in range(5):
+            follower = User.objects.create_user(username=f"lecteur{i}", password="x")
+            Follow.objects.create(follower=follower, following=self.alice)
+        # Auteur et compteurs (1), nombre total pour la pagination (1), page avec avatars (1).
+        with self.assertNumQueries(3):
+            self.client.get(self.followers_url(self.alice))

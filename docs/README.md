@@ -17,7 +17,7 @@ Projet réalisé en binôme par **Ahmed Ben Arfa** et **Hager Khlas** dans le ca
 | 5 | [Commentaires](phase-5-commentaires.md) | Affichage, ajout sur la page de l'article, suppression par l'auteur du commentaire ou de l'article |
 | 6 | [« J'aime » en JavaScript](phase-6-likes.md) | Vue JSON `toggle_like`, `fetch` avec jeton CSRF, compteur sans rechargement, secours sans JavaScript |
 | 7 | [Profils](phase-7-profils.md) | Page publique d'un auteur, statistiques, modification de la biographie et de l'avatar, avatars partout, nettoyage des fichiers |
-| 8 | Abonnements | *à venir* |
+| 8 | [Abonnements](phase-8-abonnements.md) | Bouton Suivre en `fetch`, interdiction de se suivre soi-même, listes d'abonnés et d'abonnements, fil « Mes abonnements » |
 | 9 | Finitions | *à venir* |
 
 ## Démonstration

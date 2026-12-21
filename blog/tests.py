@@ -6,11 +6,14 @@ from io import BytesIO
 from django.contrib.auth.models import User
 from django.contrib.staticfiles import finders
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.test import Client, TestCase, override_settings
-from django.urls import reverse
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from PIL import Image
+
+from accounts.models import Follow
 
 from .models import Article, Comment, Like
 
@@ -852,3 +855,72 @@ class LikeButtonTests(ArticleViewTestCase):
         response = self.client.get(self.published.get_absolute_url())
         self.assertContains(response, "js/likes.js")
         self.assertIsNotNone(finders.find("js/likes.js"))
+
+
+class FeedViewTests(ArticleViewTestCase):
+    """Fil « Mes abonnements » : articles publiés des auteurs suivis."""
+
+    url = reverse_lazy("feed")
+
+    def test_login_required(self):
+        self.assertRedirects(self.client.get(self.url), self.login_url_for(self.url))
+
+    def test_shows_published_articles_of_followed_authors_only(self):
+        carol = User.objects.create_user(username="carol", password=self.password)
+        Article.objects.create(author=carol, title="Article de carol", content="x", status=PUBLISHED)
+        Article.objects.create(author=self.bob, title="Article de bob", content="x", status=PUBLISHED)
+        Follow.objects.create(follower=self.bob, following=self.alice)
+        self.client.force_login(self.bob)
+        response = self.client.get(self.url)
+        self.assertContains(response, "Article publié")       # alice, suivie
+        self.assertNotContains(response, "Brouillon secret")  # brouillon d'alice
+        self.assertNotContains(response, "Article de carol")  # carol, non suivie
+        self.assertNotContains(response, "Article de bob")    # ses propres articles
+
+    def test_newest_first(self):
+        older = Article.objects.create(author=self.alice, title="Ancien", content="x", status=PUBLISHED)
+        Article.objects.filter(pk=older.pk).update(created_at=timezone.now() - timedelta(days=3))
+        Follow.objects.create(follower=self.bob, following=self.alice)
+        self.client.force_login(self.bob)
+        articles = list(self.client.get(self.url).context["articles"])
+        self.assertEqual(articles, [self.published, older])
+
+    def test_unfollow_removes_articles(self):
+        follow = Follow.objects.create(follower=self.bob, following=self.alice)
+        self.client.force_login(self.bob)
+        self.assertContains(self.client.get(self.url), "Article publié")
+        follow.delete()
+        self.assertNotContains(self.client.get(self.url), "Article publié")
+
+    def test_empty_state_when_following_nobody(self):
+        self.client.force_login(self.bob)
+        self.assertContains(self.client.get(self.url), "Vous ne suivez encore personne.")
+
+    def test_empty_state_when_followed_authors_have_no_articles(self):
+        carol = User.objects.create_user(username="carol", password=self.password)
+        Follow.objects.create(follower=self.bob, following=carol)
+        self.client.force_login(self.bob)
+        # Texte écrit dans le template : l'apostrophe n'est pas échappée.
+        self.assertContains(self.client.get(self.url), "Les auteurs que vous suivez n'ont encore publié aucun article.")
+
+    def test_pagination_six_per_page(self):
+        for i in range(6):
+            Article.objects.create(author=self.alice, title=f"Article {i}", content="x", status=PUBLISHED)
+        Follow.objects.create(follower=self.bob, following=self.alice)
+        self.client.force_login(self.bob)
+        self.assertEqual(len(self.client.get(self.url, {"page": 2}).context["articles"]), 1)
+
+    def test_number_of_queries_does_not_grow(self):
+        Follow.objects.create(follower=self.bob, following=self.alice)
+        self.client.force_login(self.bob)
+        with CaptureQueriesContext(connection) as few:
+            self.client.get(self.url)
+        for i in range(4):
+            Article.objects.create(author=self.alice, title=f"Article {i}", content="x", status=PUBLISHED)
+        with CaptureQueriesContext(connection) as many:
+            self.client.get(self.url)
+        self.assertEqual(len(few), len(many))
+
+    def test_navbar_link(self):
+        self.client.force_login(self.bob)
+        self.assertContains(self.client.get(reverse("home")), f'href="{reverse("feed")}"')

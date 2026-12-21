@@ -36,6 +36,11 @@
                     </li>
                     {% if user.is_authenticated %}
                         <li class="nav-item">
+                            <a class="nav-link" href="{% url 'feed' %}">
+                                <i class="bi bi-people"></i> Mes abonnements
+                            </a>
+                        </li>
+                        <li class="nav-item">
                             <a class="nav-link" href="{% url 'my_articles' %}">Mes articles</a>
                         </li>
                         <li class="nav-item">

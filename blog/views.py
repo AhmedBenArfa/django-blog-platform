@@ -12,6 +12,8 @@ from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
 from django.views.generic.edit import FormMixin
 
+from accounts.models import Follow
+
 from .forms import ArticleForm, CommentForm
 from .models import Article, Comment, Like
 
@@ -32,6 +34,31 @@ class ArticleListView(ListView):
             .with_counts()
             .order_by("-created_at", "-pk")
         )
+
+
+class FeedView(LoginRequiredMixin, ListView):
+    """Fil « Mes abonnements » : articles publiés des auteurs que l'utilisateur suit."""
+
+    template_name = "blog/feed.html"
+    context_object_name = "articles"
+    paginate_by = 6
+
+    def get_queryset(self):
+        # Sous-requête : identifiants des auteurs suivis par l'utilisateur connecté.
+        followed_authors = Follow.objects.filter(follower=self.request.user).values("following")
+        return (
+            Article.objects.published()
+            .filter(author__in=followed_authors)
+            .select_related("author__profile")
+            .with_counts()
+            .order_by("-created_at", "-pk")
+        )
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        # Pour adapter le message quand le fil est vide.
+        context["following_count"] = Follow.objects.filter(follower=self.request.user).count()
+        return context
 
 
 class MyArticlesView(LoginRequiredMixin, ListView):

@@ -84,3 +84,8 @@ main h1 i {
 .profile-stat {
     min-width: 6rem;
 }
+
+/* Statistiques cliquables (abonnés, abonnements) : léger retour visuel au survol. */
+a.profile-stat:hover {
+    background: var(--bs-tertiary-bg);
+}
