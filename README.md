@@ -305,6 +305,9 @@ django-blog-platform/
 │   ├── asgi.py
 │   └── wsgi.py
 ├── docs/                    # Documentation détaillée par phase et guide de démonstration
+│   └── pdf/                 # Versions PDF (générées par scripts/build_docs_pdf.py)
+├── scripts/
+│   └── build_docs_pdf.py    # Génération des PDF de la documentation
 ├── static/
 │   ├── css/style.css        # Ajustements visuels
 │   └── js/                  # likes.js et follow.js (fetch, sans rechargement)
@@ -317,7 +320,8 @@ django-blog-platform/
 ├── .gitignore
 ├── manage.py
 ├── README.md
-└── requirements.txt
+├── requirements.txt         # Dépendances du site
+└── requirements-dev.txt     # Outils de développement (génération des PDF)
 ```
 
 Les dossiers `media/` (fichiers envoyés par les utilisateurs), `venv/`, la base `db.sqlite3` et le fichier `.env` sont créés localement et ne sont pas versionnés.
@@ -434,6 +438,17 @@ python manage.py test accounts -v 2
 ## Documentation
 
 Une documentation détaillée, rédigée phase par phase, se trouve dans le dossier [`docs/`](docs/README.md) : explication du code, notions Django, commandes, scénarios de test et questions possibles à l'oral. Un [guide de démonstration](docs/guide-demo.md) décrit un parcours complet de l'application.
+
+**Version PDF** : dans [`docs/pdf/`](docs/pdf/), un PDF par phase, le guide de démonstration, et surtout la [documentation complète](docs/pdf/documentation-complete.pdf) (page de garde, table des matières cliquable, toutes les phases et le guide).
+
+Pour régénérer les PDF après une modification des fichiers `.md` :
+
+```powershell
+pip install -r requirements-dev.txt     # une seule fois : outils de génération
+python scripts/build_docs_pdf.py        # régénère tous les PDF dans docs/pdf/
+```
+
+Le script lit les fichiers `.md` de `docs/`, colore le code (Pygments), dessine le diagramme Mermaid et imprime les PDF avec un navigateur Chromium : **Microsoft Edge**, déjà présent sous Windows, convient. Sur une machine sans Edge ni Chrome : `python -m playwright install chromium`. Une connexion Internet est nécessaire pendant la génération, car la bibliothèque Mermaid est chargée depuis un CDN. Les dépendances de génération sont dans `requirements-dev.txt`, séparées de celles du site.
 
 ---
 

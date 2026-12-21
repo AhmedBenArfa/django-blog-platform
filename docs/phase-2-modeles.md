@@ -28,6 +28,67 @@ Décrire toutes les données de l'application sous forme de modèles Django, pui
 
 ## 3. Explication du code
 
+### Vue d'ensemble : le modèle de données
+
+Le diagramme ci-dessous montre les six tables et leurs relations. `||--||` se lit « un pour un », `||--o{` « un pour plusieurs ». `PK` désigne la clé primaire, `FK` une clé étrangère et `UK` une valeur unique.
+
+```mermaid
+erDiagram
+    USER ||--|| PROFILE : "possède"
+    USER ||--o{ ARTICLE : "écrit"
+    USER ||--o{ COMMENT : "rédige"
+    USER ||--o{ LIKE : "donne"
+    USER ||--o{ FOLLOW : "suit (follower)"
+    USER ||--o{ FOLLOW : "est suivi (following)"
+    ARTICLE ||--o{ COMMENT : "reçoit"
+    ARTICLE ||--o{ LIKE : "reçoit"
+
+    USER {
+        int id PK
+        string username UK
+        string email
+        string first_name
+        string last_name
+    }
+    PROFILE {
+        int id PK
+        int user_id FK, UK
+        text bio "facultatif"
+        image avatar "facultatif, avatars/"
+        datetime created_at
+    }
+    FOLLOW {
+        int id PK
+        int follower_id FK
+        int following_id FK
+        datetime created_at
+    }
+    ARTICLE {
+        int id PK
+        int author_id FK
+        string title "200 caractères max"
+        string slug UK "généré depuis le titre"
+        text content
+        image cover_image "facultatif, covers/"
+        string status "draft (défaut) ou published"
+        datetime created_at
+        datetime updated_at
+    }
+    COMMENT {
+        int id PK
+        int article_id FK
+        int author_id FK
+        text content
+        datetime created_at
+    }
+    LIKE {
+        int id PK
+        int user_id FK
+        int article_id FK
+        datetime created_at
+    }
+```
+
 ### Le profil, lié à l'utilisateur (`accounts/models.py`)
 
 ```python

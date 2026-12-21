@@ -1,0 +1,8 @@
+# Outils de développement (non nécessaires pour faire tourner le site).
+# Génération des PDF de la documentation : python scripts/build_docs_pdf.py
+-r requirements.txt
+markdown-it-py==4.4.0
+mdit-py-plugins==0.8.0
+Pygments==2.21.0
+playwright==1.66.1
+pypdf==7.4.2

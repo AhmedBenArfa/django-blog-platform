@@ -20,6 +20,22 @@ Projet réalisé en binôme par **Ahmed Ben Arfa** et **Hager Khlas** dans le ca
 | 8 | [Abonnements](phase-8-abonnements.md) | Bouton Suivre en `fetch`, interdiction de se suivre soi-même, listes d'abonnés et d'abonnements, fil « Mes abonnements » |
 | 9 | Finitions | *à venir* |
 
+## Version PDF
+
+Tous les documents existent aussi en PDF dans le dossier [`pdf/`](pdf/) :
+
+- [`documentation-complete.pdf`](pdf/documentation-complete.pdf) : page de garde, table des matières avec numéros de page et liens, toutes les phases dans l'ordre, puis le guide de démonstration ;
+- un PDF par phase (`phase-1-installation.pdf`, …) et `guide-demo.pdf`.
+
+Pour les régénérer, depuis la racine du projet (environnement virtuel activé) :
+
+```powershell
+pip install -r requirements-dev.txt     # une seule fois : outils de génération
+python scripts/build_docs_pdf.py        # régénère tous les PDF dans docs/pdf/
+```
+
+Le script lit les fichiers `.md` de `docs/`, colore le code (Pygments), dessine le diagramme Mermaid et imprime les PDF avec un navigateur Chromium : **Microsoft Edge**, déjà présent sous Windows, convient. Sur une machine sans Edge ni Chrome : `python -m playwright install chromium`. Une connexion Internet est nécessaire pendant la génération, car la bibliothèque Mermaid est chargée depuis un CDN. Les dépendances de génération sont dans `requirements-dev.txt`, séparées de celles du site.
+
 ## Démonstration
 
 - [Guide de démonstration](guide-demo.md) : parcours complet de l'application, à suivre pas à pas lors d'une présentation.
