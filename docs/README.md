@@ -24,8 +24,8 @@ Projet réalisé en binôme par **Ahmed Ben Arfa** et **Hager Khlas** dans le ca
 
 Tous les documents existent aussi en PDF dans le dossier [`pdf/`](pdf/) :
 
-- [`documentation-complete.pdf`](pdf/documentation-complete.pdf) : page de garde, table des matières avec numéros de page et liens, toutes les phases dans l'ordre, puis le guide de démonstration ;
-- un PDF par phase (`phase-1-installation.pdf`, …), `guide-demo.pdf` et [`comptes-de-demonstration.pdf`](pdf/comptes-de-demonstration.pdf).
+- [`documentation-complete.pdf`](pdf/documentation-complete.pdf) : page de garde, table des matières avec numéros de page et liens, toutes les phases dans l'ordre, puis le guide de démonstration et le plan du site ;
+- un PDF par phase (`phase-1-installation.pdf`, …), `guide-demo.pdf`, `plan-du-site.pdf` et [`comptes-de-demonstration.pdf`](pdf/comptes-de-demonstration.pdf).
 
 Pour les régénérer, depuis la racine du projet (environnement virtuel activé) :
 
@@ -45,4 +45,5 @@ python scripts/build_docs_pdf.py --force    # régénère tous les PDF
 ## Démonstration
 
 - [Guide de démonstration](guide-demo.md) : parcours complet de l'application, à suivre pas à pas lors d'une présentation.
+- [Plan du site](plan-du-site.md) : toutes les adresses du site, avec un exemple cliquable et qui peut ouvrir chaque page (aussi en annexe du PDF complet et dans [`pdf/plan-du-site.pdf`](pdf/plan-du-site.pdf)).
 - [Comptes de démonstration](comptes-de-demonstration.md) : les comptes fictifs créés par `seed_demo` (identifiants, contenus, choses à essayer), en PDF dans [`pdf/comptes-de-demonstration.pdf`](pdf/comptes-de-demonstration.pdf).

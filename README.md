@@ -20,6 +20,7 @@ Application web Django où chaque utilisateur peut publier des articles, comment
 - [Stack technique](#stack-technique)
 - [Installation](#installation)
   - [Créer le superutilisateur](#créer-le-superutilisateur-administrateur)
+- [Plan du site (toutes les adresses)](#plan-du-site-toutes-les-adresses)
 - [Variables d'environnement](#variables-denvironnement)
 - [Structure du projet](#structure-du-projet)
 - [Modèle de données](#modèle-de-données)
@@ -189,26 +190,7 @@ La commande `seed_demo` remplit la base avec 5 auteurs (`sarra`, `youssef`, `ine
 
 Par sécurité, la commande refuse de s'exécuter quand `DEBUG` est désactivé (sauf avec `--force`). La fiche [`docs/comptes-de-demonstration.md`](docs/comptes-de-demonstration.md) (et sa version [PDF](docs/pdf/comptes-de-demonstration.pdf)) détaille chaque compte et ce qu'on peut y essayer.
 
-| Page | Adresse |
-|---|---|
-| Accueil (articles publiés) | `/` |
-| Écrire un article | `/ecrire/` |
-| Mes articles (brouillons compris) | `/mes-articles/` |
-| Détail d'un article | `/articles/<slug>/` |
-| Modifier / supprimer un article | `/articles/<slug>/modifier/`, `/articles/<slug>/supprimer/` |
-| Ajouter un commentaire | `/articles/<slug>/` (formulaire en bas de l'article, POST) |
-| Supprimer un commentaire | `/commentaires/<id>/supprimer/` (POST uniquement, via le bouton du commentaire) |
-| Page publique d'un auteur | `/auteurs/<nom d'utilisateur>/` |
-| Abonnés / abonnements d'un auteur | `/auteurs/<nom d'utilisateur>/abonnes/`, `/auteurs/<nom d'utilisateur>/abonnements/` |
-| Suivre / ne plus suivre un auteur | `/auteurs/<nom d'utilisateur>/suivre/` (POST uniquement, via le bouton du profil ; réponse JSON pour le JavaScript) |
-| Fil « Mes abonnements » | `/fil/` |
-| Recherche | `/recherche/?q=<mots>` (aussi depuis le champ de la barre de navigation) |
-| Modifier mon profil (prénom, nom, biographie, avatar) | `/comptes/profil/modifier/` |
-| Aimer / ne plus aimer un article | `/articles/<slug>/aimer/` (POST uniquement, via le bouton cœur ; réponse JSON pour le JavaScript) |
-| Inscription | `/comptes/inscription/` |
-| Connexion | `/comptes/connexion/` |
-| Déconnexion | `/comptes/deconnexion/` (POST uniquement, via le bouton de la barre de navigation) |
-| Administration | `/admin/` |
+La liste complète des pages, avec un exemple cliquable pour chacune et qui peut l'ouvrir, se trouve dans la section [Plan du site](#plan-du-site-toutes-les-adresses).
 
 ### Créer le superutilisateur (administrateur)
 
@@ -303,6 +285,84 @@ En cas de mot de passe oublié : `python manage.py changepassword <nom>` permet 
 
 ---
 
+## Plan du site (toutes les adresses)
+
+Également disponible en document séparé : [`docs/plan-du-site.md`](docs/plan-du-site.md) et [PDF](docs/pdf/plan-du-site.pdf).
+
+Toutes les adresses de l'application, avec un exemple cliquable quand le serveur tourne (`python manage.py runserver`). Les exemples utilisent les données créées par `python manage.py seed_demo` : les comptes de démonstration sont décrits dans la fiche [Comptes de démonstration](docs/comptes-de-demonstration.md).
+
+### Pages publiques (tout le monde, même sans compte)
+
+| Page | Adresse (exemple cliquable) | Qui peut l'ouvrir |
+|---|---|---|
+| Accueil : articles publiés, 6 par page | <http://127.0.0.1:8000/> | Tout le monde |
+| Accueil, page 2 | <http://127.0.0.1:8000/?page=2> | Tout le monde |
+| Recherche (titre et contenu, sans accents) | <http://127.0.0.1:8000/recherche/?q=tunis> | Tout le monde |
+| Page d'un article, avec ses commentaires | <http://127.0.0.1:8000/articles/un-ete-a-sidi-bou-said/> | Tout le monde (articles publiés) |
+| Page publique d'un auteur | <http://127.0.0.1:8000/auteurs/sarra/> | Tout le monde |
+| Abonnés d'un auteur | <http://127.0.0.1:8000/auteurs/sarra/abonnes/> | Tout le monde |
+| Abonnements d'un auteur | <http://127.0.0.1:8000/auteurs/sarra/abonnements/> | Tout le monde |
+| Inscription | <http://127.0.0.1:8000/comptes/inscription/> | Tout le monde (un utilisateur connecté est renvoyé à l'accueil) |
+| Connexion | <http://127.0.0.1:8000/comptes/connexion/> | Tout le monde (un utilisateur connecté est renvoyé à l'accueil) |
+
+### Pages réservées aux utilisateurs connectés
+
+Sans être connecté, ces adresses renvoient vers la page de connexion, puis ramènent sur la page demandée.
+
+| Page | Adresse (exemple cliquable) | Qui peut l'ouvrir |
+|---|---|---|
+| Écrire un article | <http://127.0.0.1:8000/ecrire/> | Utilisateur connecté |
+| Mes articles (brouillons compris) | <http://127.0.0.1:8000/mes-articles/> | Utilisateur connecté |
+| Fil « Mes abonnements » | <http://127.0.0.1:8000/fil/> | Utilisateur connecté |
+| Modifier mon profil (prénom, nom, biographie, avatar) | <http://127.0.0.1:8000/comptes/profil/modifier/> | Utilisateur connecté (toujours son propre profil) |
+
+### Pages réservées à l'auteur d'un article
+
+| Page | Adresse (exemple cliquable) | Qui peut l'ouvrir |
+|---|---|---|
+| Brouillon (visible uniquement par son auteur) | <http://127.0.0.1:8000/articles/djerba-en-cinq-etapes/> | ines (autrice) ; 404 pour tous les autres |
+| Modifier un article | <http://127.0.0.1:8000/articles/un-ete-a-sidi-bou-said/modifier/> | ines (autrice) ; 403 pour un autre utilisateur |
+| Supprimer un article (page de confirmation) | <http://127.0.0.1:8000/articles/un-ete-a-sidi-bou-said/supprimer/> | ines (autrice) ; 403 pour un autre utilisateur |
+
+### Actions déclenchées par des boutons (POST uniquement)
+
+Ces adresses ne s'ouvrent pas dans la barre d'adresse : elles modifient des données, donc elles n'acceptent que des requêtes POST avec jeton CSRF, envoyées par les boutons du site. Ouvertes directement (GET), elles répondent **405** (méthode non autorisée).
+
+| Action | Adresse | Bouton concerné |
+|---|---|---|
+| Ajouter un commentaire | `/articles/<slug>/` | « Publier le commentaire », en bas d'un article |
+| Aimer / ne plus aimer un article | `/articles/<slug>/aimer/` | Cœur, sur la page d'un article publié |
+| Supprimer un commentaire | `/commentaires/<numéro>/supprimer/` | Corbeille d'un commentaire (auteur du commentaire ou de l'article) |
+| Suivre / ne plus suivre un auteur | `/auteurs/<nom>/suivre/` | « Suivre » / « Abonné », sur la page d'un auteur |
+| Supprimer un article | `/articles/<slug>/supprimer/` | « Oui, supprimer », sur la page de confirmation |
+| Déconnexion | `/comptes/deconnexion/` | « Déconnexion », dans la barre de navigation |
+
+### Administration (superutilisateur uniquement)
+
+Connexion avec le superutilisateur créé par `createsuperuser` (ici `AhmedEtHager`). Les comptes de démonstration n'y ont pas accès.
+
+| Page | Adresse (exemple cliquable) |
+|---|---|
+| Accueil de l'administration | <http://127.0.0.1:8000/admin/> |
+| Articles (compteurs, filtres, recherche, commentaires dans la fiche) | <http://127.0.0.1:8000/admin/blog/article/> |
+| Commentaires | <http://127.0.0.1:8000/admin/blog/comment/> |
+| « J'aime » | <http://127.0.0.1:8000/admin/blog/like/> |
+| Abonnements | <http://127.0.0.1:8000/admin/accounts/follow/> |
+| Profils | <http://127.0.0.1:8000/admin/accounts/profile/> |
+| Utilisateurs (dont la case « Actif ») | <http://127.0.0.1:8000/admin/auth/user/> |
+| Groupes | <http://127.0.0.1:8000/admin/auth/group/> |
+
+### Fichiers et pages techniques
+
+| Page | Adresse (exemple cliquable) | Remarque |
+|---|---|---|
+| Icône du site | <http://127.0.0.1:8000/favicon.ico> | Redirige vers `/static/favicon.ico` |
+| Feuille de style du site | <http://127.0.0.1:8000/static/css/style.css> | Fichiers statiques (CSS, JavaScript, icônes) |
+| Image envoyée (couverture, avatar) | <http://127.0.0.1:8000/media/covers/demo-7.png> | Fichiers envoyés, servis par Django en développement (`DEBUG=True`) |
+| Page inexistante | <http://127.0.0.1:8000/page-inexistante/> | Erreur 404 (page personnalisée avec `DEBUG=False`) |
+
+---
+
 ## Variables d'environnement
 
 Elles sont lues depuis le fichier `.env` à la racine du projet (ignoré par Git). Le fichier [`.env.example`](.env.example) sert de modèle.
@@ -349,6 +409,7 @@ django-blog-platform/
 │   └── wsgi.py
 ├── docs/                    # Documentation détaillée par phase et guide de démonstration
 │   ├── comptes-de-demonstration.md  # Comptes créés par seed_demo
+│   ├── plan-du-site.md      # Toutes les adresses du site
 │   ├── pdf/                 # Versions PDF (générées par scripts/build_docs_pdf.py)
 │   └── screenshots/         # Captures d'écran du README
 ├── scripts/
@@ -487,7 +548,7 @@ python manage.py test accounts -v 2
 
 Une documentation détaillée, rédigée phase par phase, se trouve dans le dossier [`docs/`](docs/README.md) : explication du code, notions Django, commandes, scénarios de test et questions possibles à l'oral. Un [guide de démonstration](docs/guide-demo.md) décrit un parcours complet de l'application.
 
-**Version PDF** : dans [`docs/pdf/`](docs/pdf/), un PDF par phase, le guide de démonstration, la fiche des [comptes de démonstration](docs/pdf/comptes-de-demonstration.pdf), et surtout la [documentation complète](docs/pdf/documentation-complete.pdf) (page de garde, table des matières cliquable, toutes les phases et le guide).
+**Version PDF** : dans [`docs/pdf/`](docs/pdf/), un PDF par phase, le guide de démonstration, la fiche des [comptes de démonstration](docs/pdf/comptes-de-demonstration.pdf), et surtout la [documentation complète](docs/pdf/documentation-complete.pdf) (page de garde, table des matières cliquable, toutes les phases, le guide et le plan du site).
 
 Pour régénérer les PDF après une modification des fichiers `.md` :
 
@@ -529,6 +590,16 @@ Captures réalisées avec les données de `seed_demo` (dossier [`docs/screenshot
 **Rédaction d'un article** : formulaire avec image de couverture et statut.
 
 ![Rédaction d'un article](docs/screenshots/ecrire.png)
+
+**Administration** (superutilisateur) : accueil, liste des articles avec compteurs et filtres, fiche d'un article avec ses commentaires, abonnements.
+
+![Administration : accueil](docs/screenshots/admin-accueil.png)
+
+![Administration : articles](docs/screenshots/admin-articles.png)
+
+![Administration : fiche d'un article et ses commentaires](docs/screenshots/admin-article-commentaires.png)
+
+![Administration : abonnements](docs/screenshots/admin-abonnements.png)
 
 **Sur mobile** : la barre de navigation se replie et la page s'adapte à la largeur de l'écran.
 

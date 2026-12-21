@@ -7,9 +7,11 @@ Utilisation (depuis la racine du projet, environnement virtuel activé) :
     python scripts/build_docs_pdf.py --force    # régénère tous les PDF
 
 Produit :
-  - un PDF par fichier docs/phase-N-*.md, plus guide-demo.pdf et comptes-de-demonstration.pdf ;
+  - un PDF par fichier docs/phase-N-*.md, plus guide-demo.pdf, plan-du-site.pdf et
+    comptes-de-demonstration.pdf ;
   - documentation-complete.pdf : page de garde, table des matières (avec numéros
-    de page et liens), toutes les phases dans l'ordre, puis le guide de démonstration.
+    de page et liens), toutes les phases dans l'ordre, le guide de démonstration, puis
+    le plan du site en annexe.
 
 Génération déterministe :
   - la date (page de garde et métadonnées) est celle du dernier commit qui a modifié les
@@ -66,6 +68,8 @@ MERMAID_VERSION = "11.17.2"
 MERMAID_JS = SCRIPT_PATH.parent / "vendor" / "mermaid" / "mermaid.min.js"  # copie locale (licence MIT)
 MANIFEST = OUTPUT_DIR / "build-manifest.json"
 COMPLETE_PDF = "documentation-complete.pdf"
+# Annexes de la documentation complète, placées après le guide de démonstration.
+APPENDIX_DOCS = ("plan-du-site",)
 # Documents qui ont leur propre PDF mais ne font pas partie de la documentation complète.
 STANDALONE_DOCS = ("comptes-de-demonstration",)
 
@@ -114,6 +118,10 @@ def collect_documents() -> list[Document]:
     guide = DOCS_DIR / "guide-demo.md"
     if guide.exists():
         documents.append(Document(key=guide.stem, path=guide))
+    for key in APPENDIX_DOCS:
+        appendix = DOCS_DIR / f"{key}.md"
+        if appendix.exists():
+            documents.append(Document(key=key, path=appendix))
     for key in STANDALONE_DOCS:
         standalone = DOCS_DIR / f"{key}.md"
         if standalone.exists():

@@ -1,3 +1,4 @@
+import re
 import shutil
 import tempfile
 from pathlib import Path
@@ -13,7 +14,7 @@ from django.db import IntegrityError, connection, transaction
 from django.test import Client, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.template.loader import render_to_string
-from django.urls import reverse, reverse_lazy
+from django.urls import resolve, reverse, reverse_lazy
 from django.utils import timezone
 from PIL import Image
 
@@ -1166,3 +1167,84 @@ class DemoAccountsDocumentTests(TestCase):
         for slug in ("bien-demarrer-avec-django-52", "djerba-en-cinq-etapes"):
             self.assertTrue(Article.objects.filter(slug=slug).exists(), slug)
         self.assertIn("AhmedEtHager (mot de passe personnel, non communiqué)", text)
+
+
+@override_settings(DEBUG=True)
+class SiteMapDocumentTests(TempMediaRootMixin, TestCase):
+    """docs/plan-du-site.md : chaque adresse existe et répond comme annoncé."""
+
+    DOC = Path(settings.BASE_DIR) / "docs" / "plan-du-site.md"
+    README = Path(settings.BASE_DIR) / "README.md"
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_demo", "--no-images", stdout=StringIO())
+        cls.admin = User.objects.create_superuser(username="admin-test", password="x")
+
+    def section_urls(self, title):
+        """Adresses (chemin + paramètres) des liens <http://127.0.0.1:8000/...> d'une section du document."""
+        text = self.DOC.read_text(encoding="utf-8")
+        section = text.split(f"## {title}", 1)[1].split("\n## ", 1)[0]
+        return re.findall(r"<http://127\.0\.0\.1:8000(/[^>]*)>", section)
+
+    def path_of(self, url):
+        return url.split("?", 1)[0]
+
+    def test_every_application_url_resolves(self):
+        text = self.DOC.read_text(encoding="utf-8")
+        for url in re.findall(r"<http://127\.0\.0\.1:8000(/[^>]*)>", text):
+            path = self.path_of(url)
+            if path.startswith(("/static/", "/media/")) or path == "/page-inexistante/":
+                continue
+            with self.subTest(url=url):
+                resolve(path)  # lève Resolver404 si l'adresse n'existe pas
+
+    def test_public_pages_open_without_account(self):
+        for url in self.section_urls("Pages publiques"):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_connected_pages_redirect_visitors_then_open(self):
+        urls = self.section_urls("Pages réservées aux utilisateurs connectés")
+        for url in urls:
+            with self.subTest(url=url, user="visiteur"):
+                self.assertRedirects(self.client.get(url), f"{reverse('login')}?next={url}")
+        self.client.force_login(User.objects.get(username="lina"))
+        for url in urls:
+            with self.subTest(url=url, user="lina"):
+                self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_author_pages(self):
+        draft, update, delete = self.section_urls("Pages réservées à l'auteur d'un article")
+        self.client.force_login(User.objects.get(username="ines"))
+        for url in (draft, update, delete):
+            with self.subTest(url=url, user="ines"):
+                self.assertEqual(self.client.get(url).status_code, 200)
+        self.client.force_login(User.objects.get(username="youssef"))
+        self.assertEqual(self.client.get(draft).status_code, 404)
+        self.assertEqual(self.client.get(update).status_code, 403)
+        self.assertEqual(self.client.get(delete).status_code, 403)
+
+    def test_post_only_actions_refuse_get(self):
+        self.client.force_login(User.objects.get(username="youssef"))
+        comment = Comment.objects.first()
+        for url in ("/articles/un-ete-a-sidi-bou-said/aimer/", f"/commentaires/{comment.pk}/supprimer/",
+                    "/auteurs/sarra/suivre/", "/comptes/deconnexion/"):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 405)
+
+    def test_admin_pages(self):
+        urls = self.section_urls("Administration")
+        self.assertEqual(len(urls), 8)
+        self.client.force_login(self.admin)
+        for url in urls:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 200)
+        self.client.force_login(User.objects.get(username="sarra"))  # compte de démonstration, non administrateur
+        self.assertEqual(self.client.get("/admin/").status_code, 302)
+
+    def test_readme_lists_the_same_urls(self):
+        readme = self.README.read_text(encoding="utf-8")
+        for url in re.findall(r"<http://127\.0\.0\.1:8000(/[^>]*)>", self.DOC.read_text(encoding="utf-8")):
+            with self.subTest(url=url):
+                self.assertIn(f"<http://127.0.0.1:8000{url}>", readme)
