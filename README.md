@@ -35,6 +35,10 @@ Application web Django où chaque utilisateur peut publier des articles, comment
 - **Inscription** avec e-mail obligatoire et unique (insensible à la casse), prénom et nom facultatifs, puis connexion automatique.
 - **Connexion** avec retour vers la page demandée (paramètre `next`) et **déconnexion** sécurisée (requête POST avec jeton CSRF).
 - **Profil créé automatiquement** pour chaque nouvel utilisateur.
+- **Articles** : page d'accueil paginée des articles publiés (6 par page, avec nombre de « j'aime » et de commentaires), page de détail, rédaction avec image de couverture facultative, modification, suppression après confirmation.
+- **Brouillons** : un article est créé en brouillon par défaut ; il n'est visible que par son auteur (erreur 404 pour les autres) et apparaît dans la page « Mes articles ».
+- **Permissions** : seul l'auteur peut modifier ou supprimer son article (erreur 403 pour un autre utilisateur, redirection vers la connexion pour un visiteur).
+- **Nettoyage des images** : le fichier d'une image de couverture est supprimé du disque quand l'article est supprimé ou quand l'image est remplacée ou retirée, uniquement après validation de la transaction.
 - **Modèles de données complets** : profils, abonnements, articles, commentaires et « j'aime », avec contraintes en base de données.
 - **Slug d'article automatique** à partir du titre (accents supprimés, suffixe `-2`, `-3`… en cas de doublon).
 - **Interface d'administration** pour tous les modèles : listes, recherche, filtres, compteurs de « j'aime » et de commentaires.
@@ -42,7 +46,6 @@ Application web Django où chaque utilisateur peut publier des articles, comment
 
 ### À venir
 
-- Gestion des articles (création, édition, suppression, brouillons, liste paginée).
 - Commentaires sous les articles.
 - « J'aime » en JavaScript, sans rechargement de la page.
 - Pages de profil publiques et modification du profil (bio, avatar).
@@ -56,7 +59,7 @@ Application web Django où chaque utilisateur peut publier des articles, comment
 - [x] **Phase 1 — Installation et configuration** : projet `config`, applications `accounts` et `blog`, réglages (SQLite, français, fuseau `Africa/Tunis`, fichiers statiques et médias, crispy-forms), clé secrète dans `.env`, gabarit de base Bootstrap.
 - [x] **Phase 2 — Modèles** : `Profile`, `Follow`, `Article`, `Comment`, `Like`, migrations, administration, signal de création du profil, tests des modèles.
 - [x] **Phase 3 — Authentification** : inscription, connexion, déconnexion en POST, templates Bootstrap + crispy.
-- [ ] **Phase 4 — Articles (CRUD)** : liste paginée, détail, création, édition, suppression, brouillons, permissions de l'auteur.
+- [x] **Phase 4 — Articles (CRUD)** : liste paginée, détail, création, édition, suppression, brouillons, permissions de l'auteur.
 - [ ] **Phase 5 — Commentaires** : formulaire sous l'article, affichage, suppression selon les règles métier.
 - [ ] **Phase 6 — « J'aime » en JavaScript** : vue JSON, `fetch` avec jeton CSRF, compteur mis à jour sans rechargement, fonctionnement sans JavaScript.
 - [ ] **Phase 7 — Profils** : page publique d'un auteur, modification de la bio et de l'avatar.
@@ -147,7 +150,11 @@ Le site est ensuite accessible sur <http://127.0.0.1:8000/>.
 
 | Page | Adresse |
 |---|---|
-| Accueil | `/` |
+| Accueil (articles publiés) | `/` |
+| Écrire un article | `/ecrire/` |
+| Mes articles (brouillons compris) | `/mes-articles/` |
+| Détail d'un article | `/articles/<slug>/` |
+| Modifier / supprimer un article | `/articles/<slug>/modifier/`, `/articles/<slug>/supprimer/` |
 | Inscription | `/comptes/inscription/` |
 | Connexion | `/comptes/connexion/` |
 | Déconnexion | `/comptes/deconnexion/` (POST uniquement, via le bouton de la barre de navigation) |
@@ -184,20 +191,26 @@ django-blog-platform/
 ├── blog/                    # Articles, commentaires, « j'aime »
 │   ├── migrations/
 │   ├── admin.py
-│   ├── models.py            # Article, Comment, Like
+│   ├── apps.py              # Branchement des signaux
+│   ├── forms.py             # Formulaire d'article
+│   ├── models.py            # Article, Comment, Like (+ requêtes réutilisables)
+│   ├── signals.py           # Nettoyage des images de couverture
 │   ├── tests.py
-│   └── urls.py
+│   ├── urls.py              # Accueil, écriture, détail, modification, suppression
+│   └── views.py             # Vues basées sur des classes (ListView, CreateView…)
 ├── config/                  # Configuration du projet
 │   ├── settings.py
 │   ├── urls.py
 │   ├── asgi.py
 │   └── wsgi.py
+├── docs/                    # Documentation détaillée par phase et guide de démonstration
 ├── static/
 │   └── css/style.css        # Ajustements visuels
 ├── templates/
 │   ├── base.html            # Barre de navigation, messages, pied de page
 │   ├── accounts/            # login.html, signup.html
-│   └── blog/                # home.html
+│   ├── blog/                # Liste, détail, formulaire, confirmation, « Mes articles »
+│   └── includes/            # pagination.html (pagination réutilisable)
 ├── .env.example             # Modèle du fichier .env
 ├── .gitignore
 ├── manage.py
@@ -294,13 +307,13 @@ La suppression d'un utilisateur ou d'un article supprime en cascade les objets q
 - On ne peut pas se suivre soi-même.
 - Toute action qui modifie des données passe par une requête POST protégée par un jeton CSRF.
 
-Les contraintes de données (unicité des « j'aime » et des abonnements, interdiction de se suivre soi-même) sont déjà appliquées ; les autres règles sont mises en place au fil des phases de la feuille de route.
+Déjà appliquées : la lecture libre des articles publiés, les permissions sur les articles (403 pour un autre utilisateur), la visibilité des brouillons (404), la page de confirmation avant suppression, les actions en POST avec jeton CSRF et les contraintes de données (unicité des « j'aime » et des abonnements, interdiction de se suivre soi-même). Les règles sur les commentaires, les « j'aime » et les abonnements sont mises en place au fil des phases suivantes.
 
 ---
 
 ## Tests
 
-Chaque application possède son fichier de tests (`accounts/tests.py`, `blog/tests.py`), écrit avec `django.test.TestCase`. Ils couvrent notamment la création automatique du profil, la génération et l'unicité des slugs, les contraintes des modèles, l'administration, l'inscription, la connexion et la déconnexion.
+Chaque application possède son fichier de tests (`accounts/tests.py`, `blog/tests.py`), écrit avec `django.test.TestCase`. Ils couvrent notamment la création automatique du profil, la génération et l'unicité des slugs, les contraintes des modèles, l'administration, l'inscription, la connexion et la déconnexion, ainsi que les pages d'articles : visibilité des brouillons, permissions de l'auteur, pagination, envoi d'image, nettoyage des images (y compris l'annulation d'une transaction) et absence de requêtes N+1 sur la page d'accueil.
 
 ```bash
 # Vérification de la configuration

@@ -4,6 +4,26 @@ from django.urls import reverse
 from django.utils.text import slugify
 
 
+class ArticleQuerySet(models.QuerySet):
+    """Requêtes réutilisables sur les articles (Article.objects.published(), etc.)."""
+
+    def published(self):
+        return self.filter(status=Article.Status.PUBLISHED)
+
+    def visible_to(self, user):
+        """Articles publiés, plus les brouillons de l'utilisateur s'il est connecté."""
+        if user.is_authenticated:
+            return self.filter(models.Q(status=Article.Status.PUBLISHED) | models.Q(author=user))
+        return self.published()
+
+    def with_counts(self):
+        """Ajoute likes_count et comments_count en une seule requête (évite le N+1)."""
+        return self.annotate(
+            likes_count=models.Count("likes", distinct=True),
+            comments_count=models.Count("comments", distinct=True),
+        )
+
+
 class Article(models.Model):
     """Article de blog rédigé par un utilisateur."""
 
@@ -30,6 +50,8 @@ class Article(models.Model):
     )
     created_at = models.DateTimeField("créé le", auto_now_add=True)
     updated_at = models.DateTimeField("modifié le", auto_now=True)
+
+    objects = ArticleQuerySet.as_manager()
 
     class Meta:
         verbose_name = "article"
@@ -63,7 +85,6 @@ class Article(models.Model):
         return slug
 
     def get_absolute_url(self):
-        # La route « article_detail » sera créée à la phase 4.
         return reverse("article_detail", kwargs={"slug": self.slug})
 
     @property

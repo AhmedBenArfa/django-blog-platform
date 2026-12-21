@@ -1,21 +1,29 @@
+import shutil
+import tempfile
 from datetime import timedelta
+from io import BytesIO
 
 from django.contrib.auth.models import User
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image
 
 from .models import Article, Comment, Like
 
+PUBLISHED = Article.Status.PUBLISHED
+DRAFT = Article.Status.DRAFT
+
 
 class HomePageTests(TestCase):
-    """Vérifie la page d'accueil provisoire et le gabarit de base."""
+    """Vérifie la page d'accueil et le gabarit de base."""
 
     def test_home_page_status_and_templates(self):
         response = self.client.get(reverse("home"))
         self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, "blog/home.html")
+        self.assertTemplateUsed(response, "blog/article_list.html")
         self.assertTemplateUsed(response, "base.html")
 
     def test_base_template_loads_bootstrap_and_icons(self):
@@ -158,3 +166,379 @@ class BlogAdminTests(TestCase):
                 self.assertEqual(self.client.get(reverse(url_name)).status_code, 200)
         response = self.client.get(reverse("admin:blog_article_change", args=[self.article.pk]))
         self.assertEqual(response.status_code, 200)
+
+
+class ArticleViewTestCase(TestCase):
+    """Données communes : deux auteurs, un article publié et un brouillon d'alice."""
+
+    password = "UnMotDePasse!2026"
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = User.objects.create_user(username="alice", password=cls.password)
+        cls.bob = User.objects.create_user(username="bob", password=cls.password)
+        cls.published = Article.objects.create(
+            author=cls.alice, title="Article publié", content="Texte public", status=PUBLISHED
+        )
+        cls.draft = Article.objects.create(
+            author=cls.alice, title="Brouillon secret", content="Texte privé", status=DRAFT
+        )
+
+    def login_url_for(self, url):
+        return f"{reverse('login')}?next={url}"
+
+
+class ArticleListViewTests(ArticleViewTestCase):
+    def test_only_published_articles_are_listed(self):
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, "Article publié")
+        self.assertNotContains(response, "Brouillon secret")
+
+    def test_author_does_not_see_own_draft_on_home(self):
+        self.client.force_login(self.alice)
+        self.assertNotContains(self.client.get(reverse("home")), "Brouillon secret")
+
+    def test_pagination_six_per_page(self):
+        for i in range(6):
+            Article.objects.create(author=self.bob, title=f"Article {i}", content="x", status=PUBLISHED)
+        page1 = self.client.get(reverse("home"))
+        page2 = self.client.get(reverse("home"), {"page": 2})
+        self.assertEqual(len(page1.context["articles"]), 6)
+        self.assertEqual(len(page2.context["articles"]), 1)
+        self.assertTrue(page1.context["is_paginated"])
+
+    def test_articles_ordered_newest_first(self):
+        older = Article.objects.create(author=self.bob, title="Ancien", content="x", status=PUBLISHED)
+        Article.objects.filter(pk=older.pk).update(created_at=timezone.now() - timedelta(days=2))
+        newer = Article.objects.create(author=self.bob, title="Récent", content="x", status=PUBLISHED)
+        articles = list(self.client.get(reverse("home")).context["articles"])
+        self.assertEqual(articles[0], newer)
+        self.assertEqual(articles[-1], older)
+
+    def test_counts_are_annotated(self):
+        Like.objects.create(user=self.bob, article=self.published)
+        Comment.objects.create(article=self.published, author=self.bob, content="Bravo")
+        article = self.client.get(reverse("home")).context["articles"][0]
+        self.assertEqual(article.likes_count, 1)
+        self.assertEqual(article.comments_count, 1)
+
+    def test_no_n_plus_one_queries(self):
+        for i in range(5):
+            Article.objects.create(author=self.bob, title=f"Article {i}", content="x", status=PUBLISHED)
+        # 1 requête pour compter (pagination) + 1 requête pour la page, quel que soit le nombre d'articles.
+        with self.assertNumQueries(2):
+            self.client.get(reverse("home"))
+
+    def test_empty_state(self):
+        Article.objects.all().delete()
+        self.assertContains(self.client.get(reverse("home")), "Aucun article publié")
+
+
+class ArticleDetailViewTests(ArticleViewTestCase):
+    def test_published_article_visible_to_anonymous(self):
+        response = self.client.get(self.published.get_absolute_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "blog/article_detail.html")
+        self.assertContains(response, "Texte public")
+
+    def test_get_absolute_url(self):
+        self.assertEqual(self.published.get_absolute_url(), "/articles/article-publie/")
+
+    def test_draft_returns_404_to_anonymous(self):
+        self.assertEqual(self.client.get(self.draft.get_absolute_url()).status_code, 404)
+
+    def test_draft_returns_404_to_other_user(self):
+        self.client.force_login(self.bob)
+        self.assertEqual(self.client.get(self.draft.get_absolute_url()).status_code, 404)
+
+    def test_draft_visible_to_its_author(self):
+        self.client.force_login(self.alice)
+        response = self.client.get(self.draft.get_absolute_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "visible que par vous")
+
+    def test_edit_buttons_only_for_author(self):
+        update_url = reverse("article_update", args=[self.published.slug])
+        self.assertNotContains(self.client.get(self.published.get_absolute_url()), update_url)
+        self.client.force_login(self.bob)
+        self.assertNotContains(self.client.get(self.published.get_absolute_url()), update_url)
+        self.client.force_login(self.alice)
+        self.assertContains(self.client.get(self.published.get_absolute_url()), update_url)
+
+    def test_unknown_slug_returns_404(self):
+        self.assertEqual(self.client.get("/articles/inexistant/").status_code, 404)
+
+
+def make_image(name="couverture.png", color="blue"):
+    """Image PNG valide de 10×10 pixels, prête à être envoyée dans un formulaire."""
+    buffer = BytesIO()
+    Image.new("RGB", (10, 10), color).save(buffer, format="PNG")
+    return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/png")
+
+
+class TempMediaRootMixin:
+    """Les fichiers envoyés pendant les tests vont dans un dossier temporaire, pas dans media/."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.temp_media_root = tempfile.mkdtemp()
+        cls.media_override = override_settings(MEDIA_ROOT=cls.temp_media_root)
+        cls.media_override.enable()
+        super().setUpClass()
+
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        cls.media_override.disable()
+        shutil.rmtree(cls.temp_media_root, ignore_errors=True)
+
+
+class ArticleCreateViewTests(TempMediaRootMixin, ArticleViewTestCase):
+
+    def test_anonymous_is_redirected_to_login(self):
+        response = self.client.get(reverse("article_create"))
+        self.assertRedirects(response, self.login_url_for(reverse("article_create")))
+
+    def test_form_is_displayed(self):
+        self.client.force_login(self.bob)
+        response = self.client.get(reverse("article_create"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'enctype="multipart/form-data"')
+
+    def test_create_article_sets_author_and_redirects_to_detail(self):
+        self.client.force_login(self.bob)
+        response = self.client.post(
+            reverse("article_create"),
+            {"title": "Nouvel article", "content": "Bonjour", "status": PUBLISHED,
+             # Un champ « author » envoyé à la main doit être ignoré.
+             "author": self.alice.pk},
+            follow=True,
+        )
+        article = Article.objects.get(title="Nouvel article")
+        self.assertEqual(article.author, self.bob)
+        self.assertEqual(article.slug, "nouvel-article")
+        self.assertRedirects(response, article.get_absolute_url())
+        self.assertContains(response, "a bien été enregistré")
+
+    def test_default_status_in_form_is_draft(self):
+        self.client.force_login(self.bob)
+        response = self.client.get(reverse("article_create"))
+        self.assertEqual(response.context["form"]["status"].value(), DRAFT)
+
+    def test_title_and_content_are_required(self):
+        self.client.force_login(self.bob)
+        response = self.client.post(reverse("article_create"), {"title": "", "content": "", "status": DRAFT})
+        form = response.context["form"]
+        self.assertTrue(form.has_error("title"))
+        self.assertTrue(form.has_error("content"))
+        self.assertEqual(Article.objects.filter(author=self.bob).count(), 0)
+
+    def test_create_with_cover_image(self):
+        image = make_image()
+        self.client.force_login(self.bob)
+        self.client.post(
+            reverse("article_create"),
+            {"title": "Avec image", "content": "x", "status": PUBLISHED, "cover_image": image},
+        )
+        article = Article.objects.get(title="Avec image")
+        self.assertTrue(article.cover_image.name.startswith("covers/"))
+
+    def test_invalid_image_is_rejected(self):
+        fake = SimpleUploadedFile("faux.png", b"pas une image", content_type="image/png")
+        self.client.force_login(self.bob)
+        response = self.client.post(
+            reverse("article_create"),
+            {"title": "Image invalide", "content": "x", "status": DRAFT, "cover_image": fake},
+        )
+        self.assertTrue(response.context["form"].has_error("cover_image"))
+        self.assertFalse(Article.objects.filter(title="Image invalide").exists())
+
+
+class ArticleUpdateViewTests(ArticleViewTestCase):
+    def update_url(self, article):
+        return reverse("article_update", args=[article.slug])
+
+    def test_anonymous_is_redirected_to_login(self):
+        url = self.update_url(self.published)
+        self.assertRedirects(self.client.get(url), self.login_url_for(url))
+
+    def test_other_user_gets_403_on_published_article(self):
+        self.client.force_login(self.bob)
+        self.assertEqual(self.client.get(self.update_url(self.published)).status_code, 403)
+        response = self.client.post(
+            self.update_url(self.published), {"title": "Piraté", "content": "x", "status": PUBLISHED}
+        )
+        self.assertEqual(response.status_code, 403)
+        self.published.refresh_from_db()
+        self.assertEqual(self.published.title, "Article publié")
+
+    def test_other_user_gets_404_on_draft(self):
+        self.client.force_login(self.bob)
+        self.assertEqual(self.client.get(self.update_url(self.draft)).status_code, 404)
+
+    def test_author_can_update_and_slug_is_kept(self):
+        self.client.force_login(self.alice)
+        response = self.client.post(
+            self.update_url(self.draft),
+            {"title": "Titre corrigé", "content": "Nouveau texte", "status": PUBLISHED},
+            follow=True,
+        )
+        self.draft.refresh_from_db()
+        self.assertEqual(self.draft.title, "Titre corrigé")
+        self.assertEqual(self.draft.status, PUBLISHED)
+        self.assertEqual(self.draft.slug, "brouillon-secret")
+        self.assertRedirects(response, self.draft.get_absolute_url())
+        self.assertContains(response, "a bien été modifié")
+
+
+class ArticleDeleteViewTests(ArticleViewTestCase):
+    def delete_url(self, article):
+        return reverse("article_delete", args=[article.slug])
+
+    def test_anonymous_is_redirected_to_login(self):
+        url = self.delete_url(self.published)
+        self.assertRedirects(self.client.post(url), self.login_url_for(url))
+        self.assertTrue(Article.objects.filter(pk=self.published.pk).exists())
+
+    def test_get_shows_confirmation_without_deleting(self):
+        self.client.force_login(self.alice)
+        response = self.client.get(self.delete_url(self.published))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "blog/article_confirm_delete.html")
+        self.assertTrue(Article.objects.filter(pk=self.published.pk).exists())
+
+    def test_other_user_gets_403_and_article_is_kept(self):
+        self.client.force_login(self.bob)
+        self.assertEqual(self.client.post(self.delete_url(self.published)).status_code, 403)
+        self.assertTrue(Article.objects.filter(pk=self.published.pk).exists())
+
+    def test_other_user_gets_404_on_draft(self):
+        self.client.force_login(self.bob)
+        self.assertEqual(self.client.post(self.delete_url(self.draft)).status_code, 404)
+        self.assertTrue(Article.objects.filter(pk=self.draft.pk).exists())
+
+    def test_author_can_delete(self):
+        self.client.force_login(self.alice)
+        response = self.client.post(self.delete_url(self.published), follow=True)
+        self.assertRedirects(response, reverse("my_articles"))
+        self.assertFalse(Article.objects.filter(pk=self.published.pk).exists())
+        self.assertContains(response, "a été supprimé")
+
+
+class MyArticlesViewTests(ArticleViewTestCase):
+    def test_login_required(self):
+        url = reverse("my_articles")
+        self.assertRedirects(self.client.get(url), self.login_url_for(url))
+
+    def test_lists_own_drafts_and_published_only(self):
+        Article.objects.create(author=self.bob, title="Article de bob", content="x", status=PUBLISHED)
+        self.client.force_login(self.alice)
+        response = self.client.get(reverse("my_articles"))
+        self.assertContains(response, "Article publié")
+        self.assertContains(response, "Brouillon secret")
+        self.assertNotContains(response, "Article de bob")
+
+    def test_navbar_links_for_authenticated_user(self):
+        self.client.force_login(self.alice)
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, f'href="{reverse("my_articles")}"')
+        self.assertContains(response, f'href="{reverse("article_create")}"')
+
+
+class CoverImageCleanupTests(TempMediaRootMixin, ArticleViewTestCase):
+    """Les fichiers d'images inutiles sont supprimés, et seulement après validation de la transaction."""
+
+    def create_article_with_cover(self, title="Avec image"):
+        return Article.objects.create(
+            author=self.alice, title=title, content="x", status=PUBLISHED, cover_image=make_image()
+        )
+
+    def file_exists(self, name):
+        return Article.cover_image.field.storage.exists(name)
+
+    def update_url(self, article):
+        return reverse("article_update", args=[article.slug])
+
+    def test_file_deleted_with_article(self):
+        article = self.create_article_with_cover()
+        name = article.cover_image.name
+        self.assertTrue(self.file_exists(name))
+        with self.captureOnCommitCallbacks(execute=True):
+            article.delete()
+        self.assertFalse(self.file_exists(name))
+
+    def test_file_deleted_through_delete_view(self):
+        article = self.create_article_with_cover()
+        name = article.cover_image.name
+        self.client.force_login(self.alice)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse("article_delete", args=[article.slug]))
+        self.assertFalse(self.file_exists(name))
+
+    def test_file_deleted_when_author_is_deleted(self):
+        name = self.create_article_with_cover().cover_image.name
+        with self.captureOnCommitCallbacks(execute=True):
+            self.alice.delete()  # suppression en cascade de ses articles
+        self.assertFalse(self.file_exists(name))
+
+    def test_old_file_deleted_when_image_replaced(self):
+        article = self.create_article_with_cover()
+        old_name = article.cover_image.name
+        self.client.force_login(self.alice)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(self.update_url(article), {
+                "title": article.title, "content": "x", "status": PUBLISHED,
+                "cover_image": make_image("nouvelle.png", "red"),
+            })
+        article.refresh_from_db()
+        self.assertNotEqual(article.cover_image.name, old_name)
+        self.assertFalse(self.file_exists(old_name))
+        self.assertTrue(self.file_exists(article.cover_image.name))
+
+    def test_file_deleted_when_image_cleared(self):
+        article = self.create_article_with_cover()
+        old_name = article.cover_image.name
+        self.client.force_login(self.alice)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(self.update_url(article), {
+                "title": article.title, "content": "x", "status": PUBLISHED,
+                "cover_image-clear": "on",  # case « Effacer » du champ fichier
+            })
+        article.refresh_from_db()
+        self.assertFalse(article.cover_image)
+        self.assertFalse(self.file_exists(old_name))
+
+    def test_file_kept_when_image_unchanged(self):
+        article = self.create_article_with_cover()
+        name = article.cover_image.name
+        self.client.force_login(self.alice)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(self.update_url(article), {
+                "title": "Titre modifié", "content": "x", "status": PUBLISHED,
+            })
+        article.refresh_from_db()
+        self.assertEqual(article.cover_image.name, name)
+        self.assertTrue(self.file_exists(name))
+
+    def test_file_kept_if_transaction_rolled_back(self):
+        article = self.create_article_with_cover()
+        name, pk = article.cover_image.name, article.pk  # delete() remet article.pk à None
+        with self.captureOnCommitCallbacks(execute=True) as callbacks:
+            try:
+                with transaction.atomic():
+                    article.delete()
+                    raise RuntimeError("erreur simulée après la suppression")
+            except RuntimeError:
+                pass
+        # La transaction annulée a aussi annulé la suppression programmée.
+        self.assertEqual(callbacks, [])
+        self.assertTrue(Article.objects.filter(pk=pk).exists())
+        self.assertTrue(self.file_exists(name))
+
+    def test_file_kept_while_another_article_uses_it(self):
+        article = self.create_article_with_cover()
+        name = article.cover_image.name
+        Article.objects.create(author=self.bob, title="Copie", content="x", cover_image=name)
+        with self.captureOnCommitCallbacks(execute=True):
+            article.delete()
+        self.assertTrue(self.file_exists(name))

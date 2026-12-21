@@ -5,3 +5,7 @@ class BlogConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "blog"
     verbose_name = "Blog"
+
+    def ready(self):
+        # Branche le nettoyage des images de couverture (voir signals.py).
+        from . import signals  # noqa: F401

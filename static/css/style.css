@@ -7,3 +7,40 @@
 main h1 i {
     vertical-align: -0.1em;
 }
+
+/* --- Cartes d'articles ------------------------------------------------------ */
+
+.article-card {
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.article-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.1) !important;
+}
+
+/* Hauteur fixe et recadrage : toutes les cartes restent alignées. */
+.article-cover {
+    height: 180px;
+    object-fit: cover;
+}
+
+.article-cover-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 3rem;
+    color: var(--bs-secondary-color);
+    background: var(--bs-secondary-bg);
+}
+
+/* --- Détail d'un article ---------------------------------------------------- */
+
+.article-detail-cover {
+    max-height: 420px;
+    object-fit: cover;
+}
+
+.article-content {
+    line-height: 1.75;
+}

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}{{ article.title }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <article class="col-lg-9">
+        {% if not article.is_published %}
+            <div class="alert alert-warning">
+                <i class="bi bi-eye-slash"></i> Brouillon : cet article n'est visible que par vous.
+            </div>
+        {% endif %}
+
+        <h1 class="display-6 fw-bold">{{ article.title }}</h1>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 text-muted mb-4">
+            <span>
+                <i class="bi bi-person"></i> {{ article.author.username }}
+                · <i class="bi bi-calendar3"></i> {{ article.created_at|date:"j F Y à H:i" }}
+                {% if article.updated_at|date:"YmdHi" != article.created_at|date:"YmdHi" %}
+                    · <span class="fst-italic">modifié le {{ article.updated_at|date:"j F Y" }}</span>
+                {% endif %}
+            </span>
+            <span>
+                <i class="bi bi-heart"></i> {{ article.likes_count }}
+                <i class="bi bi-chat ms-2"></i> {{ article.comments_count }}
+            </span>
+        </div>
+
+        {% if user == article.author %}
+            <div class="mb-4 d-flex gap-2">
+                <a href="{% url 'article_update' article.slug %}" class="btn btn-outline-primary btn-sm">
+                    <i class="bi bi-pencil"></i> Modifier
+                </a>
+                <a href="{% url 'article_delete' article.slug %}" class="btn btn-outline-danger btn-sm">
+                    <i class="bi bi-trash"></i> Supprimer
+                </a>
+            </div>
+        {% endif %}
+
+        {% if article.cover_image %}
+            <img src="{{ article.cover_image.url }}" class="img-fluid rounded-3 mb-4 w-100 article-detail-cover" alt="">
+        {% endif %}
+
+        <div class="article-content fs-5">
+            {{ article.content|linebreaks }}
+        </div>
+
+        <hr class="my-5">
+        <a href="{% url 'home' %}" class="btn btn-link px-0"><i class="bi bi-arrow-left"></i> Retour aux articles</a>
+    </article>
+</div>
+{% endblock %}

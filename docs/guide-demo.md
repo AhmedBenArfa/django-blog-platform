@@ -48,7 +48,21 @@ Comptes utilisés dans ce guide :
 4. *Comptes › Abonnements* : essayer d'abonner `alice` à elle-même → refusé par la contrainte de la base.
 5. *Blog › J'aime* : ajouter deux fois le même « j'aime » → le second est refusé.
 
-## 4. Pour conclure
+## 4. Articles (phase 4)
+
+1. Fenêtre normale (alice) : **Écrire** → créer « Mon brouillon » en laissant le statut « Brouillon ».
+2. **Écrire** → créer « Bienvenue sur mon blog » au statut **Publié**, avec une image de couverture.
+3. **Accueil** : seule la carte « Bienvenue sur mon blog » apparaît, avec son image et ses compteurs.
+4. **Mes articles** : les deux articles, avec un badge « Brouillon » ou « Publié ».
+5. Fenêtre privée (bob) :
+   - ouvrir l'adresse du brouillon d'alice (`/articles/mon-brouillon/`) → **404** : le brouillon reste invisible ;
+   - ouvrir `/articles/bienvenue-sur-mon-blog/modifier/` → **403** : seul l'auteur peut modifier.
+6. Fenêtre normale (alice) : modifier le titre de l'article publié → message de confirmation, l'adresse ne change pas.
+7. Remplacer l'image, puis montrer dans le terminal (`Get-ChildItem media\covers`) que l'ancien fichier a disparu.
+8. **Supprimer** le brouillon → page de confirmation → confirmer → retour à « Mes articles » avec un message.
+9. (Facultatif) Publier plus de 6 articles pour montrer la pagination de l'accueil.
+
+## 5. Pour conclure
 
 - Revenir au terminal : `python manage.py test` → tous les tests passent.
 - Montrer la feuille de route du [README](../README.md) : les phases réalisées et celles à venir.

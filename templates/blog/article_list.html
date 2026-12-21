@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}Accueil{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="h2 mb-1">Derniers articles</h1>
+        <p class="text-muted mb-0">Les publications de la communauté, du plus récent au plus ancien.</p>
+    </div>
+    {% if user.is_authenticated %}
+        <a href="{% url 'article_create' %}" class="btn btn-primary">
+            <i class="bi bi-pencil-square"></i> Écrire un article
+        </a>
+    {% endif %}
+</div>
+
+{% if articles %}
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+        {% for article in articles %}
+            <div class="col">
+                <article class="card h-100 shadow-sm article-card">
+                    {% if article.cover_image %}
+                        <img src="{{ article.cover_image.url }}" class="card-img-top article-cover" alt="">
+                    {% else %}
+                        <div class="card-img-top article-cover article-cover-placeholder">
+                            <i class="bi bi-journal-text"></i>
+                        </div>
+                    {% endif %}
+                    <div class="card-body d-flex flex-column">
+                        <h2 class="h5 card-title">
+                            <a href="{{ article.get_absolute_url }}" class="stretched-link text-decoration-none text-body">
+                                {{ article.title }}
+                            </a>
+                        </h2>
+                        <p class="card-text text-muted flex-grow-1">{{ article.content|truncatewords:25 }}</p>
+                    </div>
+                    <div class="card-footer bg-white small text-muted d-flex justify-content-between">
+                        <span>
+                            <i class="bi bi-person"></i> {{ article.author.username }}
+                            · {{ article.created_at|date:"j F Y" }}
+                        </span>
+                        <span>
+                            <i class="bi bi-heart"></i> {{ article.likes_count }}
+                            <i class="bi bi-chat ms-2"></i> {{ article.comments_count }}
+                        </span>
+                    </div>
+                </article>
+            </div>
+        {% endfor %}
+    </div>
+
+    {% include "includes/pagination.html" %}
+{% else %}
+    <div class="text-center text-muted py-5 bg-white rounded-3 shadow-sm">
+        <i class="bi bi-journal-x display-4"></i>
+        <p class="mt-3 mb-0">Aucun article publié pour le moment.</p>
+        {% if user.is_authenticated %}
+            <a href="{% url 'article_create' %}" class="btn btn-primary mt-3">Écrire le premier article</a>
+        {% else %}
+            <a href="{% url 'signup' %}" class="btn btn-primary mt-3">Rejoindre la communauté</a>
+        {% endif %}
+    </div>
+{% endif %}
+{% endblock %}

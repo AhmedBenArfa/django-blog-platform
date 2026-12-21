@@ -1,10 +1,14 @@
 """Routes de l'application blog."""
 
 from django.urls import path
-from django.views.generic import TemplateView
+
+from . import views
 
 urlpatterns = [
-    # Page d'accueil provisoire : elle sera remplacée par la liste des articles
-    # à la phase 4.
-    path("", TemplateView.as_view(template_name="blog/home.html"), name="home"),
+    path("", views.ArticleListView.as_view(), name="home"),
+    path("ecrire/", views.ArticleCreateView.as_view(), name="article_create"),
+    path("mes-articles/", views.MyArticlesView.as_view(), name="my_articles"),
+    path("articles/<slug:slug>/", views.ArticleDetailView.as_view(), name="article_detail"),
+    path("articles/<slug:slug>/modifier/", views.ArticleUpdateView.as_view(), name="article_update"),
+    path("articles/<slug:slug>/supprimer/", views.ArticleDeleteView.as_view(), name="article_delete"),
 ]

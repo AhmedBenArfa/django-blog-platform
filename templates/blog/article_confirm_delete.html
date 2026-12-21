@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Supprimer l'article{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <div class="card border-danger shadow-sm">
+            <div class="card-body p-4">
+                <h1 class="h4 text-danger"><i class="bi bi-exclamation-triangle"></i> Supprimer l'article</h1>
+                <p class="mt-3">
+                    Voulez-vous vraiment supprimer « <strong>{{ article.title }}</strong> » ?
+                    Ses commentaires et ses « j'aime » seront supprimés aussi. Cette action est définitive.
+                </p>
+                <form method="post" class="d-flex gap-2">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-trash"></i> Oui, supprimer
+                    </button>
+                    <a href="{{ article.get_absolute_url }}" class="btn btn-outline-secondary">Annuler</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
