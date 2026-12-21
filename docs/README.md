@@ -16,7 +16,7 @@ Projet réalisé en binôme par **Ahmed Ben Arfa** et **Hager Khlas** dans le ca
 | 4 | [Articles (CRUD)](phase-4-articles.md) | Liste paginée, détail, création, modification, suppression, brouillons, permissions, nettoyage des images |
 | 5 | [Commentaires](phase-5-commentaires.md) | Affichage, ajout sur la page de l'article, suppression par l'auteur du commentaire ou de l'article |
 | 6 | [« J'aime » en JavaScript](phase-6-likes.md) | Vue JSON `toggle_like`, `fetch` avec jeton CSRF, compteur sans rechargement, secours sans JavaScript |
-| 7 | Profils | *à venir* |
+| 7 | [Profils](phase-7-profils.md) | Page publique d'un auteur, statistiques, modification de la biographie et de l'avatar, avatars partout, nettoyage des fichiers |
 | 8 | Abonnements | *à venir* |
 | 9 | Finitions | *à venir* |
 

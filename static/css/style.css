@@ -51,3 +51,36 @@ main h1 i {
 .comment-content {
     overflow-wrap: anywhere;
 }
+
+/* --- Avatars ------------------------------------------------------------------ */
+
+/* La taille vient de la variable --avatar-size, fixée par includes/avatar.html. */
+.avatar {
+    width: var(--avatar-size, 32px);
+    height: var(--avatar-size, 32px);
+    object-fit: cover;
+    flex-shrink: 0;
+    vertical-align: middle;
+}
+
+.avatar-placeholder {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: calc(var(--avatar-size, 32px) * 0.45);
+    font-weight: 600;
+    color: #fff;
+    background: var(--bs-primary);
+}
+
+/* Un lien placé dans une carte « stretched-link » doit passer au-dessus du lien étiré. */
+.above-stretched-link {
+    position: relative;
+    z-index: 2;
+}
+
+/* --- Page d'un auteur ----------------------------------------------------------- */
+
+.profile-stat {
+    min-width: 6rem;
+}

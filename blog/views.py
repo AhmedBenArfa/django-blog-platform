@@ -28,7 +28,7 @@ class ArticleListView(ListView):
         # agrégées (GROUP BY), et la pagination exige un ordre stable.
         return (
             Article.objects.published()
-            .select_related("author")
+            .select_related("author__profile")  # auteur et son avatar en une jointure
             .with_counts()
             .order_by("-created_at", "-pk")
         )
@@ -67,7 +67,7 @@ class ArticleDetailView(FormMixin, DetailView):
         user = self.request.user
         return (
             Article.objects.visible_to(user)
-            .select_related("author")
+            .select_related("author__profile")
             .with_counts()
             .with_user_like(user)
         )
@@ -75,7 +75,7 @@ class ArticleDetailView(FormMixin, DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         # Auteurs chargés par jointure : une seule requête, quel que soit le nombre de commentaires.
-        context["comments"] = self.object.comments.select_related("author")
+        context["comments"] = self.object.comments.select_related("author__profile")
         return context
 
     def post(self, request, *args, **kwargs):

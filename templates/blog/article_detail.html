@@ -16,7 +16,9 @@
 
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 text-muted mb-4">
             <span>
-                <i class="bi bi-person"></i> {{ article.author.username }}
+                <a href="{% url 'profile_detail' article.author.username %}" class="text-muted text-decoration-none">
+                    {% include "includes/avatar.html" with avatar_user=article.author size=28 %}
+                    {{ article.author.username }}</a>
                 · <i class="bi bi-calendar3"></i> {{ article.created_at|date:"j F Y à H:i" }}
                 {% if article.updated_at|date:"YmdHi" != article.created_at|date:"YmdHi" %}
                     · <span class="fst-italic">modifié le {{ article.updated_at|date:"j F Y" }}</span>
@@ -84,8 +86,9 @@
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-start gap-2">
                             <div class="small text-muted mb-2">
-                                <i class="bi bi-person-circle"></i>
-                                <strong class="text-body">{{ comment.author.username }}</strong>
+                                <a href="{% url 'profile_detail' comment.author.username %}" class="text-decoration-none">
+                                    {% include "includes/avatar.html" with avatar_user=comment.author size=24 %}
+                                    <strong class="text-body">{{ comment.author.username }}</strong></a>
                                 {% if comment.author == article.author %}
                                     <span class="badge text-bg-primary">Auteur</span>
                                 {% endif %}

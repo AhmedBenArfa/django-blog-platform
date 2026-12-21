@@ -19,33 +19,7 @@
     <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
         {% for article in articles %}
             <div class="col">
-                <article class="card h-100 shadow-sm article-card">
-                    {% if article.cover_image %}
-                        <img src="{{ article.cover_image.url }}" class="card-img-top article-cover" alt="">
-                    {% else %}
-                        <div class="card-img-top article-cover article-cover-placeholder">
-                            <i class="bi bi-journal-text"></i>
-                        </div>
-                    {% endif %}
-                    <div class="card-body d-flex flex-column">
-                        <h2 class="h5 card-title">
-                            <a href="{{ article.get_absolute_url }}" class="stretched-link text-decoration-none text-body">
-                                {{ article.title }}
-                            </a>
-                        </h2>
-                        <p class="card-text text-muted flex-grow-1">{{ article.content|truncatewords:25 }}</p>
-                    </div>
-                    <div class="card-footer bg-white small text-muted d-flex justify-content-between">
-                        <span>
-                            <i class="bi bi-person"></i> {{ article.author.username }}
-                            · {{ article.created_at|date:"j F Y" }}
-                        </span>
-                        <span>
-                            <i class="bi bi-heart"></i> {{ article.likes_count }}
-                            <i class="bi bi-chat ms-2"></i> {{ article.comments_count }}
-                        </span>
-                    </div>
-                </article>
+                {% include "blog/_article_card.html" %}
             </div>
         {% endfor %}
     </div>

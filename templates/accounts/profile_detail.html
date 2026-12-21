@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Profil de {{ author.username }}{% endblock %}
+
+{% block content %}
+<section class="card shadow-sm mb-4">
+    <div class="card-body p-4 d-flex flex-column flex-md-row align-items-center align-items-md-start gap-4">
+        {% include "includes/avatar.html" with avatar_user=author size=120 %}
+
+        <div class="flex-grow-1 text-center text-md-start">
+            <div class="d-flex flex-wrap justify-content-center justify-content-md-between align-items-center gap-2">
+                <div>
+                    <h1 class="h3 mb-0">{{ author.username }}</h1>
+                    {% if author.get_full_name %}
+                        <p class="text-muted mb-0">{{ author.get_full_name }}</p>
+                    {% endif %}
+                </div>
+                {% if user == author %}
+                    <a href="{% url 'profile_edit' %}" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-pencil"></i> Modifier mon profil
+                    </a>
+                {% endif %}
+            </div>
+
+            <p class="small text-muted mt-2 mb-3">
+                <i class="bi bi-calendar3"></i> Membre depuis {{ author.date_joined|date:"F Y" }}
+            </p>
+
+            {% if author.profile.bio %}
+                <p class="mb-3 profile-bio">{{ author.profile.bio|linebreaksbr }}</p>
+            {% else %}
+                <p class="text-muted fst-italic mb-3">Aucune biographie pour le moment.</p>
+            {% endif %}
+
+            <div class="d-flex flex-wrap justify-content-center justify-content-md-start gap-3 text-center">
+                <div class="profile-stat border rounded-3 px-3 py-2">
+                    <div class="h5 mb-0" data-stat="articles">{{ author.published_count }}</div>
+                    <div class="small text-muted">{# En français, 0 et 1 sont au singulier (pluralize de Django mettrait « 0 articles »). #}article{% if author.published_count > 1 %}s{% endif %} publié{% if author.published_count > 1 %}s{% endif %}</div>
+                </div>
+                <div class="profile-stat border rounded-3 px-3 py-2">
+                    <div class="h5 mb-0" data-stat="followers">{{ author.followers_count }}</div>
+                    <div class="small text-muted">abonné{% if author.followers_count > 1 %}s{% endif %}</div>
+                </div>
+                <div class="profile-stat border rounded-3 px-3 py-2">
+                    <div class="h5 mb-0" data-stat="following">{{ author.following_count }}</div>
+                    <div class="small text-muted">abonnement{% if author.following_count > 1 %}s{% endif %}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<h2 class="h4 mb-3">Articles publiés</h2>
+
+{% if articles %}
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+        {% for article in articles %}
+            <div class="col">
+                {% include "blog/_article_card.html" %}
+            </div>
+        {% endfor %}
+    </div>
+
+    {% include "includes/pagination.html" %}
+{% else %}
+    <div class="text-center text-muted py-5 bg-white rounded-3 shadow-sm">
+        <i class="bi bi-journal-x display-4"></i>
+        <p class="mt-3 mb-0">{{ author.username }} n'a encore publié aucun article.</p>
+        {% if user == author %}
+            <a href="{% url 'my_articles' %}" class="btn btn-outline-primary mt-3">Voir mes brouillons</a>
+        {% endif %}
+    </div>
+{% endif %}
+{% endblock %}

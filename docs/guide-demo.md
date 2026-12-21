@@ -87,7 +87,16 @@ Comptes utilisés dans ce guide :
 7. Déconnecté : le cœur mène à la page de connexion, puis ramène sur l'article.
 8. Fenêtre normale (alice) : ouvrir un de ses brouillons → aucun bouton cœur. On ne peut aimer qu'un article publié, même le sien.
 
-## 7. Pour conclure
+## 7. Profils (phase 7)
+
+1. Fenêtre normale (alice) : cliquer sur son nom dans la barre de navigation → sa page publique (`/auteurs/alice/`) avec ses statistiques et ses articles publiés, sans ses brouillons.
+2. **Modifier mon profil** : modifier le prénom et le nom, écrire une biographie et choisir un avatar, puis un seul clic sur **Enregistrer** → retour sur la page avec le nouveau nom complet et le message de confirmation.
+3. Revenir à l'accueil : l'avatar d'alice apparaît sur ses cartes d'articles et dans la barre de navigation.
+4. Cliquer sur le nom d'un auteur dans une carte → sa page de profil ; cliquer ailleurs sur la carte → l'article.
+5. Fenêtre privée (bob) : ouvrir la page d'alice → pas de bouton « Modifier mon profil ». La page de bob affiche son initiale à la place d'un avatar.
+6. Montrer qu'une image de plus de 2 Mo est refusée avec un message clair.
+
+## 8. Pour conclure
 
 - Revenir au terminal : `python manage.py test` → tous les tests passent.
 - Montrer la feuille de route du [README](../README.md) : les phases réalisées et celles à venir.

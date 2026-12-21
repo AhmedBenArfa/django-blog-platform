@@ -1,0 +1,13 @@
+{% comment %}
+Avatar rond d'un utilisateur. Paramètres :
+  - avatar_user : l'utilisateur (son profil doit être chargé avec select_related pour éviter le N+1) ;
+  - size : diamètre en pixels.
+Sans image, on affiche l'initiale du nom d'utilisateur sur un disque de couleur.
+{% endcomment %}
+{% if avatar_user.profile.avatar %}
+    <img src="{{ avatar_user.profile.avatar.url }}" alt="" class="avatar rounded-circle"
+         style="--avatar-size: {{ size }}px;" width="{{ size }}" height="{{ size }}">
+{% else %}
+    <span class="avatar avatar-placeholder rounded-circle" style="--avatar-size: {{ size }}px;"
+          aria-hidden="true">{{ avatar_user.username|first|upper }}</span>
+{% endif %}
