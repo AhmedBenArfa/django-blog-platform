@@ -76,7 +76,18 @@ Comptes utilisés dans ce guide :
 7. En alice, supprimer le commentaire de bob (corbeille, puis confirmation) : l'autrice de l'article peut modérer sa discussion.
 8. En bob, montrer qu'une corbeille n'apparaît que sur ses propres commentaires.
 
-## 6. Pour conclure
+## 6. « J'aime » en JavaScript (phase 6)
+
+1. Fenêtre privée (bob) : ouvrir « Bienvenue sur mon blog », puis ouvrir les outils de développement (F12), onglet **Réseau**.
+2. Cliquer sur le cœur : il devient rouge plein et le compteur passe à 1, **sans rechargement de la page**. Montrer la requête `aimer/` et sa réponse JSON `{"liked": true, "likes_count": 1}`.
+3. Cliquer à nouveau : le « j'aime » est retiré (bascule).
+4. Aimer à nouveau, puis actualiser la page : l'état est conservé, car il vient du serveur.
+5. Fenêtre normale (alice) : actualiser l'article, le compteur affiche le « j'aime » de bob.
+6. (Facultatif) Désactiver JavaScript dans le navigateur : le bouton fonctionne toujours, en rechargeant la page avec un message.
+7. Déconnecté : le cœur mène à la page de connexion, puis ramène sur l'article.
+8. Fenêtre normale (alice) : ouvrir un de ses brouillons → aucun bouton cœur. On ne peut aimer qu'un article publié, même le sien.
+
+## 7. Pour conclure
 
 - Revenir au terminal : `python manage.py test` → tous les tests passent.
 - Montrer la feuille de route du [README](../README.md) : les phases réalisées et celles à venir.

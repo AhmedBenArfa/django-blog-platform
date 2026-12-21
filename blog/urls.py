@@ -11,5 +11,6 @@ urlpatterns = [
     path("articles/<slug:slug>/", views.ArticleDetailView.as_view(), name="article_detail"),
     path("articles/<slug:slug>/modifier/", views.ArticleUpdateView.as_view(), name="article_update"),
     path("articles/<slug:slug>/supprimer/", views.ArticleDeleteView.as_view(), name="article_delete"),
+    path("articles/<slug:slug>/aimer/", views.toggle_like, name="toggle_like"),
     path("commentaires/<int:pk>/supprimer/", views.CommentDeleteView.as_view(), name="comment_delete"),
 ]

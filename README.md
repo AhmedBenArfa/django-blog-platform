@@ -39,6 +39,7 @@ Application web Django où chaque utilisateur peut publier des articles, comment
 - **Brouillons** : un article est créé en brouillon par défaut ; il n'est visible que par son auteur (erreur 404 pour les autres) et apparaît dans la page « Mes articles ».
 - **Permissions** : seul l'auteur peut modifier ou supprimer son article (erreur 403 pour un autre utilisateur, redirection vers la connexion pour un visiteur).
 - **Commentaires** : affichage sous chaque article dans l'ordre chronologique, ajout par les utilisateurs connectés (2 000 caractères au maximum, page réaffichée avec le texte saisi en cas d'erreur), suppression par l'auteur du commentaire ou par l'auteur de l'article, après confirmation.
+- **« J'aime » sans rechargement** : bouton en bascule sur la page d'un article publié, envoyé en JavaScript natif (`fetch` avec jeton CSRF) vers une vue JSON ; le compteur et le bouton se mettent à jour instantanément. Sans JavaScript, le même bouton fonctionne en rechargeant la page.
 - **Nettoyage des images** : le fichier d'une image de couverture est supprimé du disque quand l'article est supprimé ou quand l'image est remplacée ou retirée, uniquement après validation de la transaction.
 - **Modèles de données complets** : profils, abonnements, articles, commentaires et « j'aime », avec contraintes en base de données.
 - **Slug d'article automatique** à partir du titre (accents supprimés, suffixe `-2`, `-3`… en cas de doublon).
@@ -47,7 +48,6 @@ Application web Django où chaque utilisateur peut publier des articles, comment
 
 ### À venir
 
-- « J'aime » en JavaScript, sans rechargement de la page.
 - Pages de profil publiques et modification du profil (bio, avatar).
 - Abonnements entre auteurs et fil « Mes abonnements ».
 - Recherche d'articles, pages d'erreur personnalisées, données de démonstration.
@@ -61,10 +61,10 @@ Application web Django où chaque utilisateur peut publier des articles, comment
 - [x] **Phase 3 — Authentification** : inscription, connexion, déconnexion en POST, templates Bootstrap + crispy.
 - [x] **Phase 4 — Articles (CRUD)** : liste paginée, détail, création, édition, suppression, brouillons, permissions de l'auteur.
 - [x] **Phase 5 — Commentaires** : formulaire sous l'article, affichage, suppression selon les règles métier.
-- [ ] **Phase 6 — « J'aime » en JavaScript** : vue JSON, `fetch` avec jeton CSRF, compteur mis à jour sans rechargement, fonctionnement sans JavaScript.
+- [x] **Phase 6 — « J'aime » en JavaScript** : vue JSON, `fetch` avec jeton CSRF, compteur mis à jour sans rechargement, fonctionnement sans JavaScript.
 - [ ] **Phase 7 — Profils** : page publique d'un auteur, modification de la bio et de l'avatar.
 - [ ] **Phase 8 — Abonnements** : suivre / ne plus suivre en `fetch`, listes d'abonnés et d'abonnements, fil des auteurs suivis.
-- [ ] **Phase 9 — Finitions** : recherche, pagination, pages 404/403, commande `seed_demo`, captures d'écran, tests finaux.
+- [ ] **Phase 9 — Finitions** : recherche, pagination, pages 404/403, favicon, commande `seed_demo`, captures d'écran, tests finaux.
 
 ---
 
@@ -77,7 +77,7 @@ Application web Django où chaque utilisateur peut publier des articles, comment
 | Base de données | SQLite |
 | Formulaires | Django Forms / ModelForms, `django-crispy-forms`, `crispy-bootstrap5` |
 | Interface | Bootstrap 5.3 et Bootstrap Icons (via CDN), `static/css/style.css` |
-| JavaScript | JavaScript natif (API `fetch`) — à partir de la phase 6 |
+| JavaScript | JavaScript natif (API `fetch`), sans bibliothèque : `static/js/likes.js` |
 | Images | Pillow (avatars et images de couverture) |
 | Configuration | `python-dotenv` (lecture du fichier `.env`) |
 
@@ -157,6 +157,7 @@ Le site est ensuite accessible sur <http://127.0.0.1:8000/>.
 | Modifier / supprimer un article | `/articles/<slug>/modifier/`, `/articles/<slug>/supprimer/` |
 | Ajouter un commentaire | `/articles/<slug>/` (formulaire en bas de l'article, POST) |
 | Supprimer un commentaire | `/commentaires/<id>/supprimer/` (POST uniquement, via le bouton du commentaire) |
+| Aimer / ne plus aimer un article | `/articles/<slug>/aimer/` (POST uniquement, via le bouton cœur ; réponse JSON pour le JavaScript) |
 | Inscription | `/comptes/inscription/` |
 | Connexion | `/comptes/connexion/` |
 | Déconnexion | `/comptes/deconnexion/` (POST uniquement, via le bouton de la barre de navigation) |
@@ -198,8 +199,8 @@ django-blog-platform/
 │   ├── models.py            # Article, Comment, Like (+ requêtes réutilisables)
 │   ├── signals.py           # Nettoyage des images de couverture
 │   ├── tests.py
-│   ├── urls.py              # Articles et suppression des commentaires
-│   └── views.py             # Vues basées sur des classes (ListView, DetailView + FormMixin…)
+│   ├── urls.py              # Articles, commentaires et « j'aime »
+│   └── views.py             # Vues basées sur des classes et vue JSON toggle_like
 ├── config/                  # Configuration du projet
 │   ├── settings.py
 │   ├── urls.py
@@ -207,7 +208,8 @@ django-blog-platform/
 │   └── wsgi.py
 ├── docs/                    # Documentation détaillée par phase et guide de démonstration
 ├── static/
-│   └── css/style.css        # Ajustements visuels
+│   ├── css/style.css        # Ajustements visuels
+│   └── js/likes.js          # « J'aime » sans rechargement (fetch)
 ├── templates/
 │   ├── base.html            # Barre de navigation, messages, pied de page
 │   ├── accounts/            # login.html, signup.html
@@ -306,16 +308,17 @@ La suppression d'un utilisateur ou d'un article supprime en cascade les objets q
 - Un commentaire peut être supprimé par son auteur ou par l'auteur de l'article.
 - Les brouillons ne sont visibles que par leur auteur ; pour tout autre utilisateur, la page renvoie une erreur 404.
 - « J'aime » et « suivre » fonctionnent en bascule : un second clic annule l'action.
+- On ne peut aimer qu'un article publié (y compris le sien) ; un brouillon ne peut pas être aimé, même par son auteur.
 - On ne peut pas se suivre soi-même.
 - Toute action qui modifie des données passe par une requête POST protégée par un jeton CSRF.
 
-Déjà appliquées : la lecture libre des articles publiés et des commentaires, les permissions sur les articles (403 pour un autre utilisateur), la visibilité des brouillons (404), la page de confirmation avant suppression, la suppression des commentaires par leur auteur ou par l'auteur de l'article, les actions en POST avec jeton CSRF et les contraintes de données (unicité des « j'aime » et des abonnements, interdiction de se suivre soi-même). Les règles sur les « j'aime » et les abonnements sont mises en place au fil des phases suivantes.
+Déjà appliquées : la lecture libre des articles publiés et des commentaires, les permissions sur les articles (403 pour un autre utilisateur), la visibilité des brouillons (404), la page de confirmation avant suppression, la suppression des commentaires par leur auteur ou par l'auteur de l'article, les actions en POST avec jeton CSRF et les contraintes de données (unicité des « j'aime » et des abonnements, interdiction de se suivre soi-même). Le « j'aime » fonctionne en bascule (un second clic l'annule) et n'est possible que sur un article publié : on peut aimer ses propres articles publiés, mais aucun brouillon. Les règles sur les abonnements sont mises en place dans une phase suivante.
 
 ---
 
 ## Tests
 
-Chaque application possède son fichier de tests (`accounts/tests.py`, `blog/tests.py`), écrit avec `django.test.TestCase`. Ils couvrent notamment la création automatique du profil, la génération et l'unicité des slugs, les contraintes des modèles, l'administration, l'inscription, la connexion et la déconnexion, ainsi que les pages d'articles : visibilité des brouillons, permissions de l'auteur, pagination, envoi d'image, nettoyage des images (y compris l'annulation d'une transaction), absence de requêtes N+1 sur la page d'accueil et sur la page d'un article, ainsi que l'ajout et la suppression des commentaires selon les règles métier.
+Chaque application possède son fichier de tests (`accounts/tests.py`, `blog/tests.py`), écrit avec `django.test.TestCase`. Ils couvrent notamment la création automatique du profil, la génération et l'unicité des slugs, les contraintes des modèles, l'administration, l'inscription, la connexion et la déconnexion, ainsi que les pages d'articles : visibilité des brouillons, permissions de l'auteur, pagination, envoi d'image, nettoyage des images (y compris l'annulation d'une transaction), absence de requêtes N+1 sur la page d'accueil et sur la page d'un article, l'ajout et la suppression des commentaires selon les règles métier, ainsi que la vue « j'aime » (bascule, réponses JSON, fonctionnement sans JavaScript, jeton CSRF obligatoire).
 
 ```bash
 # Vérification de la configuration

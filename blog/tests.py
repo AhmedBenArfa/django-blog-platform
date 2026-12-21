@@ -4,9 +4,10 @@ from datetime import timedelta
 from io import BytesIO
 
 from django.contrib.auth.models import User
+from django.contrib.staticfiles import finders
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
@@ -709,3 +710,145 @@ class CommentDeleteTests(CommentViewTestCase):
     def test_unknown_comment_returns_404(self):
         self.client.force_login(self.bob)
         self.assertEqual(self.client.post(reverse("comment_delete", args=[99999])).status_code, 404)
+
+
+class LikeViewTests(ArticleViewTestCase):
+    """Vue toggle_like : bascule, réponses JSON, secours sans JavaScript, permissions."""
+
+    # En-tête envoyé par likes.js : la vue répond alors en JSON.
+    FETCH = {"HTTP_X_REQUESTED_WITH": "XMLHttpRequest", "HTTP_ACCEPT": "application/json"}
+
+    def like_url(self, article):
+        return reverse("toggle_like", args=[article.slug])
+
+    def test_fetch_toggle_returns_json(self):
+        self.client.force_login(self.bob)
+        first = self.client.post(self.like_url(self.published), **self.FETCH)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first["Content-Type"], "application/json")
+        self.assertEqual(first.json(), {"liked": True, "likes_count": 1})
+        self.assertTrue(Like.objects.filter(user=self.bob, article=self.published).exists())
+
+        second = self.client.post(self.like_url(self.published), **self.FETCH)
+        self.assertEqual(second.json(), {"liked": False, "likes_count": 0})
+        self.assertFalse(Like.objects.filter(user=self.bob, article=self.published).exists())
+
+    def test_count_includes_other_users_likes(self):
+        Like.objects.create(user=self.alice, article=self.published)
+        self.client.force_login(self.bob)
+        response = self.client.post(self.like_url(self.published), **self.FETCH)
+        self.assertEqual(response.json(), {"liked": True, "likes_count": 2})
+
+    def test_fallback_without_javascript_redirects_with_message(self):
+        self.client.force_login(self.bob)
+        response = self.client.post(self.like_url(self.published), follow=True)
+        self.assertRedirects(response, f"{self.published.get_absolute_url()}#like")
+        self.assertContains(response, "Vous aimez cet article.")
+        self.assertEqual(self.published.likes.count(), 1)
+        response = self.client.post(self.like_url(self.published), follow=True)
+        # L'apostrophe est échappée dans le HTML : on vérifie le message lui-même.
+        self.assertIn("Vous n'aimez plus cet article.", [str(m) for m in response.context["messages"]])
+        self.assertEqual(self.published.likes.count(), 0)
+
+    def test_anonymous_fetch_gets_401_with_login_url(self):
+        response = self.client.post(self.like_url(self.published), **self.FETCH)
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            response.json()["login_url"], f"{reverse('login')}?next=%2Farticles%2Farticle-publie%2F"
+        )
+        self.assertEqual(Like.objects.count(), 0)
+
+    def test_anonymous_without_javascript_is_redirected_to_login(self):
+        response = self.client.post(self.like_url(self.published))
+        self.assertRedirects(
+            response, self.login_url_for(self.published.get_absolute_url()), fetch_redirect_response=False
+        )
+        self.assertEqual(Like.objects.count(), 0)
+
+    def test_get_is_not_allowed(self):
+        self.client.force_login(self.bob)
+        self.assertEqual(self.client.get(self.like_url(self.published)).status_code, 405)
+        self.assertEqual(Like.objects.count(), 0)
+
+    def test_other_users_draft_returns_404(self):
+        self.client.force_login(self.bob)
+        self.assertEqual(self.client.post(self.like_url(self.draft), **self.FETCH).status_code, 404)
+        self.assertEqual(Like.objects.count(), 0)
+
+    def test_author_cannot_like_own_draft(self):
+        self.client.force_login(self.alice)
+        self.assertEqual(self.client.post(self.like_url(self.draft), **self.FETCH).status_code, 404)
+        # Même résultat sans JavaScript.
+        self.assertEqual(self.client.post(self.like_url(self.draft)).status_code, 404)
+        self.assertEqual(Like.objects.count(), 0)
+
+    def test_author_can_like_own_published_article(self):
+        self.client.force_login(self.alice)
+        response = self.client.post(self.like_url(self.published), **self.FETCH)
+        self.assertEqual(response.json(), {"liked": True, "likes_count": 1})
+
+    def test_unknown_article_returns_404(self):
+        self.client.force_login(self.bob)
+        self.assertEqual(self.client.post("/articles/inexistant/aimer/", **self.FETCH).status_code, 404)
+
+    def test_csrf_token_is_required(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.bob)
+        # Sans jeton : refusé par le middleware CSRF.
+        self.assertEqual(client.post(self.like_url(self.published), **self.FETCH).status_code, 403)
+        # Avec le jeton de la page, envoyé dans l'en-tête X-CSRFToken comme le fait likes.js.
+        page = client.get(self.published.get_absolute_url())
+        token = page.context["csrf_token"]
+        response = client.post(self.like_url(self.published), HTTP_X_CSRFTOKEN=str(token), **self.FETCH)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["liked"], True)
+
+
+class LikeButtonTests(ArticleViewTestCase):
+    """Affichage du bouton « j'aime » sur la page d'un article."""
+
+    def test_anonymous_sees_count_and_login_link(self):
+        Like.objects.create(user=self.bob, article=self.published)
+        response = self.client.get(self.published.get_absolute_url())
+        self.assertNotContains(response, "data-like-form")
+        self.assertContains(response, f"{reverse('login')}?next=")
+        self.assertFalse(response.context["article"].user_has_liked)
+        self.assertEqual(response.context["article"].likes_count, 1)
+
+    def test_button_state_when_not_liked(self):
+        self.client.force_login(self.bob)
+        response = self.client.get(self.published.get_absolute_url())
+        self.assertContains(response, "data-like-form")
+        self.assertContains(response, 'aria-pressed="false"')
+        self.assertContains(response, reverse("toggle_like", args=[self.published.slug]))
+        self.assertFalse(response.context["article"].user_has_liked)
+
+    def test_button_state_when_liked(self):
+        Like.objects.create(user=self.bob, article=self.published)
+        self.client.force_login(self.bob)
+        response = self.client.get(self.published.get_absolute_url())
+        self.assertContains(response, 'aria-pressed="true"')
+        self.assertContains(response, "bi-heart-fill")
+        self.assertTrue(response.context["article"].user_has_liked)
+
+    def test_no_like_button_on_draft_even_for_author(self):
+        self.client.force_login(self.alice)
+        response = self.client.get(self.draft.get_absolute_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "data-like-form")
+        self.assertNotContains(response, reverse("toggle_like", args=[self.draft.slug]))
+
+    def test_author_sees_like_button_on_own_published_article(self):
+        self.client.force_login(self.alice)
+        self.assertContains(self.client.get(self.published.get_absolute_url()), "data-like-form")
+
+    def test_like_of_another_user_does_not_mark_button(self):
+        Like.objects.create(user=self.alice, article=self.published)
+        self.client.force_login(self.bob)
+        response = self.client.get(self.published.get_absolute_url())
+        self.assertFalse(response.context["article"].user_has_liked)
+
+    def test_script_is_loaded_and_exists(self):
+        response = self.client.get(self.published.get_absolute_url())
+        self.assertContains(response, "js/likes.js")
+        self.assertIsNotNone(finders.find("js/likes.js"))

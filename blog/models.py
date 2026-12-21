@@ -23,6 +23,19 @@ class ArticleQuerySet(models.QuerySet):
             comments_count=models.Count("comments", distinct=True),
         )
 
+    def with_user_like(self, user):
+        """Ajoute user_has_liked (booléen) : l'utilisateur aime-t-il déjà l'article ?
+
+        Calculé par une sous-requête EXISTS dans la même requête SQL que l'article.
+        """
+        if not user.is_authenticated:
+            return self.annotate(user_has_liked=models.Value(False))
+        return self.annotate(
+            user_has_liked=models.Exists(
+                Like.objects.filter(article=models.OuterRef("pk"), user=user)
+            )
+        )
+
 
 class Article(models.Model):
     """Article de blog rédigé par un utilisateur."""

@@ -1,14 +1,19 @@
+from urllib.parse import urlencode
+
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.auth.views import redirect_to_login
 from django.contrib.messages.views import SuccessMessageMixin
-from django.shortcuts import redirect
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect, resolve_url
 from django.urls import reverse_lazy
+from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
 from django.views.generic.edit import FormMixin
 
 from .forms import ArticleForm, CommentForm
-from .models import Article, Comment
+from .models import Article, Comment, Like
 
 
 class ArticleListView(ListView):
@@ -59,7 +64,13 @@ class ArticleDetailView(FormMixin, DetailView):
     def get_queryset(self):
         # Le brouillon d'un autre auteur est absent de ce queryset : DetailView
         # renvoie alors une 404, sans révéler que l'article existe.
-        return Article.objects.visible_to(self.request.user).select_related("author").with_counts()
+        user = self.request.user
+        return (
+            Article.objects.visible_to(user)
+            .select_related("author")
+            .with_counts()
+            .with_user_like(user)
+        )
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -154,3 +165,50 @@ class ArticleDeleteView(LoginRequiredMixin, AuthorRequiredMixin, DeleteView):
         response = super().form_valid(form)
         messages.success(self.request, f"L'article « {title} » a été supprimé.")
         return response
+
+
+def is_fetch_request(request):
+    """Vrai pour les requêtes envoyées par likes.js (et non par un formulaire classique)."""
+    return request.headers.get("X-Requested-With") == "XMLHttpRequest"
+
+
+@require_POST
+def toggle_like(request, slug):
+    """Aime / n'aime plus un article (bascule).
+
+    - Appelée par fetch (likes.js) : répond en JSON, sans recharger la page.
+    - Appelée par le formulaire sans JavaScript : redirige vers l'article.
+    """
+    # Seuls les articles publiés peuvent être aimés : un brouillon donne une 404,
+    # y compris pour son auteur.
+    article = get_object_or_404(Article.objects.published(), slug=slug)
+    article_url = article.get_absolute_url()
+
+    if not request.user.is_authenticated:
+        # Une redirection serait suivie en silence par fetch : on répond 401 avec
+        # l'adresse de connexion, et le script y envoie l'utilisateur.
+        if is_fetch_request(request):
+            login_url = f"{resolve_url(settings.LOGIN_URL)}?{urlencode({'next': article_url})}"
+            return JsonResponse(
+                {"error": "Connectez-vous pour aimer cet article.", "login_url": login_url},
+                status=401,
+            )
+        return redirect_to_login(article_url)
+
+    # get_or_create gère aussi le double clic simultané : la contrainte unique_like
+    # empêche le doublon, et Django relit alors le « j'aime » existant.
+    like, created = Like.objects.get_or_create(user=request.user, article=article)
+    if not created:
+        like.delete()
+    liked = created
+    likes_count = article.likes.count()
+
+    if is_fetch_request(request):
+        return JsonResponse({"liked": liked, "likes_count": likes_count})
+
+    # Fonctionnement de secours sans JavaScript.
+    if liked:
+        messages.success(request, "Vous aimez cet article.")
+    else:
+        messages.info(request, "Vous n'aimez plus cet article.")
+    return redirect(f"{article_url}#like")

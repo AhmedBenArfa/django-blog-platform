@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load crispy_forms_tags %}
+{% load static crispy_forms_tags %}
 
 {% block title %}{{ article.title }}{% endblock %}
 
@@ -22,10 +22,34 @@
                     · <span class="fst-italic">modifié le {{ article.updated_at|date:"j F Y" }}</span>
                 {% endif %}
             </span>
-            <span>
-                <i class="bi bi-heart"></i> {{ article.likes_count }}
-                <i class="bi bi-chat ms-2"></i> {{ article.comments_count }}
-            </span>
+            <div id="like" class="d-flex align-items-center gap-3">
+                {% if not article.is_published %}
+                    {# Pas de « j'aime » sur un brouillon, même pour son auteur. #}
+                {% elif user.is_authenticated %}
+                    {# Sans JavaScript : formulaire POST classique. Avec likes.js : envoi par fetch, sans rechargement. #}
+                    <form method="post" action="{% url 'toggle_like' article.slug %}" data-like-form>
+                        {% csrf_token %}
+                        <button type="submit"
+                                class="btn btn-sm {% if article.user_has_liked %}btn-danger{% else %}btn-outline-danger{% endif %}"
+                                aria-pressed="{{ article.user_has_liked|yesno:'true,false' }}"
+                                title="{% if article.user_has_liked %}Je n'aime plus{% else %}J'aime{% endif %}">
+                            <i class="bi {% if article.user_has_liked %}bi-heart-fill{% else %}bi-heart{% endif %}" aria-hidden="true"></i>
+                            <span data-like-count aria-live="polite">{{ article.likes_count }}</span>
+                            <span class="visually-hidden">j'aime</span>
+                        </button>
+                    </form>
+                {% else %}
+                    <a href="{% url 'login' %}?next={{ article.get_absolute_url|urlencode }}"
+                       class="btn btn-sm btn-outline-danger" title="Connectez-vous pour aimer cet article">
+                        <i class="bi bi-heart" aria-hidden="true"></i> {{ article.likes_count }}
+                        <span class="visually-hidden">j'aime</span>
+                    </a>
+                {% endif %}
+                <a href="#comments" class="text-muted text-decoration-none">
+                    <i class="bi bi-chat" aria-hidden="true"></i> {{ article.comments_count }}
+                    <span class="visually-hidden">commentaires</span>
+                </a>
+            </div>
         </div>
 
         {% if user == article.author %}
@@ -108,4 +132,8 @@
         <a href="{% url 'home' %}" class="btn btn-link px-0"><i class="bi bi-arrow-left"></i> Retour aux articles</a>
     </article>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+    <script src="{% static 'js/likes.js' %}" defer></script>
 {% endblock %}
