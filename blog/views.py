@@ -1,11 +1,14 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.contrib.auth.views import redirect_to_login
 from django.contrib.messages.views import SuccessMessageMixin
+from django.shortcuts import redirect
 from django.urls import reverse_lazy
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
+from django.views.generic.edit import FormMixin
 
-from .forms import ArticleForm
-from .models import Article
+from .forms import ArticleForm, CommentForm
+from .models import Article, Comment
 
 
 class ArticleListView(ListView):
@@ -41,14 +44,72 @@ class MyArticlesView(LoginRequiredMixin, ListView):
         )
 
 
-class ArticleDetailView(DetailView):
+class ArticleDetailView(FormMixin, DetailView):
+    """Détail d'un article et ajout d'un commentaire.
+
+    GET affiche l'article, ses commentaires et le formulaire ; POST ajoute un
+    commentaire. En cas d'erreur, la même page est réaffichée avec les erreurs
+    et le texte saisi (schéma « FormMixin + DetailView » de la documentation Django).
+    """
+
     template_name = "blog/article_detail.html"
     context_object_name = "article"
+    form_class = CommentForm
 
     def get_queryset(self):
         # Le brouillon d'un autre auteur est absent de ce queryset : DetailView
         # renvoie alors une 404, sans révéler que l'article existe.
         return Article.objects.visible_to(self.request.user).select_related("author").with_counts()
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        # Auteurs chargés par jointure : une seule requête, quel que soit le nombre de commentaires.
+        context["comments"] = self.object.comments.select_related("author")
+        return context
+
+    def post(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            # Après connexion, on revient sur l'article (et non sur une URL de POST).
+            return redirect_to_login(request.path)
+        self.object = self.get_object()  # 404 si l'article n'est pas visible
+        form = self.get_form()
+        if form.is_valid():
+            return self.form_valid(form)
+        return self.form_invalid(form)
+
+    def form_valid(self, form):
+        # Article et auteur sont imposés par le serveur, jamais lus dans la requête.
+        form.instance.article = self.object
+        form.instance.author = self.request.user
+        comment = form.save()
+        messages.success(self.request, "Votre commentaire a été publié.")
+        return redirect(f"{self.object.get_absolute_url()}#comment-{comment.pk}")
+
+
+class CommentDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
+    """Suppression d'un commentaire, par son auteur ou par l'auteur de l'article."""
+
+    # Pas de page de confirmation : le bouton envoie directement un POST
+    # (après une confirmation JavaScript). Un GET renvoie une erreur 405.
+    http_method_names = ["post"]
+
+    def get_queryset(self):
+        # Les commentaires d'un brouillon invisible pour l'utilisateur donnent une 404.
+        visible_articles = Article.objects.visible_to(self.request.user)
+        return Comment.objects.filter(article__in=visible_articles).select_related("article")
+
+    def test_func(self):
+        comment = self.get_object()
+        user = self.request.user
+        return user == comment.author or user == comment.article.author
+
+    def get_success_url(self):
+        return f"{self.object.article.get_absolute_url()}#comments"
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, "Le commentaire a été supprimé.")
+        return response
 
 
 class ArticleCreateView(LoginRequiredMixin, SuccessMessageMixin, CreateView):

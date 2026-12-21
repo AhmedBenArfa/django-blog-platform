@@ -44,3 +44,10 @@ main h1 i {
 .article-content {
     line-height: 1.75;
 }
+
+/* --- Commentaires ------------------------------------------------------------ */
+
+/* Un mot très long (ou une URL) ne doit pas déborder de la carte. */
+.comment-content {
+    overflow-wrap: anywhere;
+}

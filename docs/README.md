@@ -12,7 +12,7 @@ Documentation détaillée de la plateforme de blog, rédigée phase par phase. C
 | 2 | [Modèles de données](phase-2-modeles.md) | Profils, abonnements, articles, commentaires, « j'aime », contraintes, signal, administration |
 | 3 | [Authentification](phase-3-authentification.md) | Inscription, connexion, déconnexion, CSRF, crispy-forms |
 | 4 | [Articles (CRUD)](phase-4-articles.md) | Liste paginée, détail, création, modification, suppression, brouillons, permissions, nettoyage des images |
-| 5 | Commentaires | *à venir* |
+| 5 | [Commentaires](phase-5-commentaires.md) | Affichage, ajout sur la page de l'article, suppression par l'auteur du commentaire ou de l'article |
 | 6 | « J'aime » en JavaScript | *à venir* |
 | 7 | Profils | *à venir* |
 | 8 | Abonnements | *à venir* |

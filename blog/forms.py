@@ -1,6 +1,6 @@
 from django import forms
 
-from .models import Article
+from .models import Article, Comment
 
 
 class ArticleForm(forms.ModelForm):
@@ -16,3 +16,19 @@ class ArticleForm(forms.ModelForm):
             "status": "Un brouillon n'est visible que par vous.",
             "cover_image": "Facultative. Formats d'image courants (JPEG, PNG…).",
         }
+
+
+class CommentForm(forms.ModelForm):
+    """Ajout d'un commentaire : seul le texte est saisi, l'article et l'auteur sont fixés par la vue."""
+
+    # Champ redéclaré pour limiter la longueur (le modèle utilise un TextField sans limite).
+    # strip=True (par défaut) : un commentaire composé uniquement d'espaces est considéré vide.
+    content = forms.CharField(
+        label="Votre commentaire",
+        max_length=2000,
+        widget=forms.Textarea(attrs={"rows": 3, "placeholder": "Écrivez votre commentaire…"}),
+    )
+
+    class Meta:
+        model = Comment
+        fields = ("content",)

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load crispy_forms_tags %}
 
 {% block title %}{{ article.title }}{% endblock %}
 
@@ -45,6 +46,63 @@
         <div class="article-content fs-5">
             {{ article.content|linebreaks }}
         </div>
+
+        <hr class="my-5">
+
+        <section id="comments" aria-labelledby="comments-title">
+            <h2 id="comments-title" class="h4 mb-4">
+                <i class="bi bi-chat-dots"></i>
+                Commentaires <span class="badge text-bg-secondary">{{ comments|length }}</span>
+            </h2>
+
+            {% for comment in comments %}
+                <div id="comment-{{ comment.pk }}" class="card mb-3 shadow-sm comment">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <div class="small text-muted mb-2">
+                                <i class="bi bi-person-circle"></i>
+                                <strong class="text-body">{{ comment.author.username }}</strong>
+                                {% if comment.author == article.author %}
+                                    <span class="badge text-bg-primary">Auteur</span>
+                                {% endif %}
+                                · {{ comment.created_at|date:"j F Y à H:i" }}
+                            </div>
+                            {# Suppression : auteur du commentaire ou auteur de l'article (vérifié aussi côté serveur). #}
+                            {% if user == comment.author or user == article.author %}
+                                <form method="post" action="{% url 'comment_delete' comment.pk %}"
+                                      onsubmit="return confirm('Supprimer ce commentaire ?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Supprimer le commentaire">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            {% endif %}
+                        </div>
+                        <div class="comment-content">{{ comment.content|linebreaksbr }}</div>
+                    </div>
+                </div>
+            {% empty %}
+                <p class="text-muted">Aucun commentaire pour le moment. Soyez le premier à réagir !</p>
+            {% endfor %}
+
+            {% if user.is_authenticated %}
+                <form method="post" action="{{ article.get_absolute_url }}#comment-form" id="comment-form"
+                      class="card card-body shadow-sm mt-4" novalidate>
+                    {% csrf_token %}
+                    {{ form|crispy }}
+                    <div>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-send"></i> Publier le commentaire
+                        </button>
+                    </div>
+                </form>
+            {% else %}
+                <div class="alert alert-light border mt-4">
+                    <a href="{% url 'login' %}?next={{ article.get_absolute_url|urlencode }}">Connectez-vous</a>
+                    ou <a href="{% url 'signup' %}">créez un compte</a> pour commenter.
+                </div>
+            {% endif %}
+        </section>
 
         <hr class="my-5">
         <a href="{% url 'home' %}" class="btn btn-link px-0"><i class="bi bi-arrow-left"></i> Retour aux articles</a>

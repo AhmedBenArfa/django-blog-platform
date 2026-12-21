@@ -542,3 +542,170 @@ class CoverImageCleanupTests(TempMediaRootMixin, ArticleViewTestCase):
         with self.captureOnCommitCallbacks(execute=True):
             article.delete()
         self.assertTrue(self.file_exists(name))
+
+
+class CommentViewTestCase(ArticleViewTestCase):
+    """Ajoute carol (simple lectrice) et un commentaire de bob sur l'article publié d'alice."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.carol = User.objects.create_user(username="carol", password=cls.password)
+        cls.bob_comment = Comment.objects.create(
+            article=cls.published, author=cls.bob, content="Commentaire de bob"
+        )
+
+    def delete_url(self, comment):
+        return reverse("comment_delete", args=[comment.pk])
+
+
+class CommentDisplayTests(CommentViewTestCase):
+    def test_comments_listed_in_chronological_order(self):
+        Comment.objects.filter(pk=self.bob_comment.pk).update(created_at=timezone.now() - timedelta(hours=1))
+        later = Comment.objects.create(article=self.published, author=self.carol, content="Réponse de carol")
+        comments = list(self.client.get(self.published.get_absolute_url()).context["comments"])
+        self.assertEqual(comments, [self.bob_comment, later])
+
+    def test_anonymous_sees_comments_and_login_invitation(self):
+        response = self.client.get(self.published.get_absolute_url())
+        self.assertContains(response, "Commentaire de bob")
+        self.assertContains(response, f"{reverse('login')}?next=")
+        self.assertNotContains(response, 'id="comment-form"')
+
+    def test_authenticated_user_sees_form(self):
+        self.client.force_login(self.carol)
+        response = self.client.get(self.published.get_absolute_url())
+        self.assertContains(response, 'id="comment-form"')
+        self.assertContains(response, 'name="content"')
+
+    def test_empty_state(self):
+        self.bob_comment.delete()
+        response = self.client.get(self.published.get_absolute_url())
+        self.assertContains(response, "Aucun commentaire pour le moment")
+
+    def test_comment_content_is_escaped(self):
+        Comment.objects.create(article=self.published, author=self.carol, content="<script>alert(1)</script>")
+        response = self.client.get(self.published.get_absolute_url())
+        self.assertNotContains(response, "<script>alert(1)</script>", html=False)
+        self.assertContains(response, "&lt;script&gt;alert(1)&lt;/script&gt;", html=False)
+
+    def test_delete_button_visibility(self):
+        url = self.delete_url(self.bob_comment)
+        for user, visible in ((self.bob, True), (self.alice, True), (self.carol, False)):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                response = self.client.get(self.published.get_absolute_url())
+                if visible:
+                    self.assertContains(response, url)
+                else:
+                    self.assertNotContains(response, url)
+
+    def test_no_n_plus_one_queries_on_comments(self):
+        for i in range(5):
+            author = User.objects.create_user(username=f"lecteur{i}", password="x")
+            Comment.objects.create(article=self.published, author=author, content=f"Commentaire {i}")
+        # 1 requête pour l'article (auteur et compteurs) + 1 pour les commentaires et leurs auteurs.
+        with self.assertNumQueries(2):
+            self.client.get(self.published.get_absolute_url())
+
+
+class CommentCreateTests(CommentViewTestCase):
+    def post_comment(self, article, content="Très bon article"):
+        return self.client.post(article.get_absolute_url(), {"content": content})
+
+    def test_anonymous_is_redirected_to_login_and_back_to_article(self):
+        response = self.post_comment(self.published)
+        self.assertRedirects(
+            response, self.login_url_for(self.published.get_absolute_url()), fetch_redirect_response=False
+        )
+        self.assertEqual(self.published.comments.count(), 1)
+
+    def test_comment_created_with_author_and_article(self):
+        self.client.force_login(self.carol)
+        response = self.post_comment(self.published, "Merci pour cet article")
+        comment = Comment.objects.get(content="Merci pour cet article")
+        self.assertEqual(comment.author, self.carol)
+        self.assertEqual(comment.article, self.published)
+        self.assertRedirects(response, f"{self.published.get_absolute_url()}#comment-{comment.pk}")
+
+    def test_success_message(self):
+        self.client.force_login(self.carol)
+        response = self.client.post(
+            self.published.get_absolute_url(), {"content": "Bravo"}, follow=True
+        )
+        self.assertContains(response, "Votre commentaire a été publié.")
+
+    def test_author_and_article_cannot_be_forged(self):
+        self.client.force_login(self.carol)
+        self.client.post(self.published.get_absolute_url(), {
+            "content": "Tentative", "author": self.alice.pk, "article": self.draft.pk,
+        })
+        comment = Comment.objects.get(content="Tentative")
+        self.assertEqual(comment.author, self.carol)
+        self.assertEqual(comment.article, self.published)
+
+    def test_empty_comment_is_rejected_and_page_redisplayed(self):
+        self.client.force_login(self.carol)
+        response = self.post_comment(self.published, "   ")
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "blog/article_detail.html")
+        self.assertTrue(response.context["form"].has_error("content"))
+        self.assertContains(response, "Commentaire de bob")  # les commentaires restent affichés
+        self.assertEqual(self.published.comments.count(), 1)
+
+    def test_too_long_comment_is_rejected_and_text_kept(self):
+        self.client.force_login(self.carol)
+        long_text = "a" * 2001
+        response = self.post_comment(self.published, long_text)
+        self.assertTrue(response.context["form"].has_error("content"))
+        self.assertContains(response, long_text)  # le texte saisi n'est pas perdu
+        self.assertEqual(self.published.comments.count(), 1)
+
+    def test_cannot_comment_other_users_draft(self):
+        self.client.force_login(self.carol)
+        self.assertEqual(self.post_comment(self.draft).status_code, 404)
+        self.assertEqual(self.draft.comments.count(), 0)
+
+    def test_author_can_comment_own_draft(self):
+        self.client.force_login(self.alice)
+        self.post_comment(self.draft, "Note pour plus tard")
+        self.assertEqual(self.draft.comments.count(), 1)
+
+
+class CommentDeleteTests(CommentViewTestCase):
+    def test_comment_author_can_delete(self):
+        self.client.force_login(self.bob)
+        response = self.client.post(self.delete_url(self.bob_comment), follow=True)
+        self.assertRedirects(response, f"{self.published.get_absolute_url()}#comments")
+        self.assertFalse(Comment.objects.filter(pk=self.bob_comment.pk).exists())
+        self.assertContains(response, "Le commentaire a été supprimé.")
+
+    def test_article_author_can_delete_any_comment_on_their_article(self):
+        self.client.force_login(self.alice)
+        self.client.post(self.delete_url(self.bob_comment))
+        self.assertFalse(Comment.objects.filter(pk=self.bob_comment.pk).exists())
+
+    def test_other_user_gets_403(self):
+        self.client.force_login(self.carol)
+        self.assertEqual(self.client.post(self.delete_url(self.bob_comment)).status_code, 403)
+        self.assertTrue(Comment.objects.filter(pk=self.bob_comment.pk).exists())
+
+    def test_anonymous_is_redirected_to_login(self):
+        url = self.delete_url(self.bob_comment)
+        self.assertRedirects(self.client.post(url), self.login_url_for(url), fetch_redirect_response=False)
+        self.assertTrue(Comment.objects.filter(pk=self.bob_comment.pk).exists())
+
+    def test_get_is_not_allowed(self):
+        self.client.force_login(self.bob)
+        self.assertEqual(self.client.get(self.delete_url(self.bob_comment)).status_code, 405)
+        self.assertTrue(Comment.objects.filter(pk=self.bob_comment.pk).exists())
+
+    def test_comment_on_invisible_draft_returns_404(self):
+        note = Comment.objects.create(article=self.draft, author=self.alice, content="Note privée")
+        self.client.force_login(self.carol)
+        self.assertEqual(self.client.post(self.delete_url(note)).status_code, 404)
+        self.assertTrue(Comment.objects.filter(pk=note.pk).exists())
+
+    def test_unknown_comment_returns_404(self):
+        self.client.force_login(self.bob)
+        self.assertEqual(self.client.post(reverse("comment_delete", args=[99999])).status_code, 404)

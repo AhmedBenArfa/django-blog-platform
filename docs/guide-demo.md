@@ -62,7 +62,18 @@ Comptes utilisés dans ce guide :
 8. **Supprimer** le brouillon → page de confirmation → confirmer → retour à « Mes articles » avec un message.
 9. (Facultatif) Publier plus de 6 articles pour montrer la pagination de l'accueil.
 
-## 5. Pour conclure
+## 5. Commentaires (phase 5)
+
+1. Fenêtre privée, **déconnecté** : ouvrir « Bienvenue sur mon blog ». Les commentaires sont lisibles et une invitation à se connecter remplace le formulaire.
+2. Se connecter en bob depuis cette invitation : retour automatique sur l'article.
+3. En bob, publier « Très bon article ! » → la page se recharge sur le commentaire avec un message de confirmation.
+4. Essayer de publier un commentaire vide → message d'erreur, les autres commentaires restent affichés.
+5. Publier `<b>test</b>` → le texte s'affiche tel quel : le HTML des utilisateurs n'est jamais interprété.
+6. Fenêtre normale (alice, autrice de l'article) : répondre en commentaire → badge « Auteur » à côté de son nom.
+7. En alice, supprimer le commentaire de bob (corbeille, puis confirmation) : l'autrice de l'article peut modérer sa discussion.
+8. En bob, montrer qu'une corbeille n'apparaît que sur ses propres commentaires.
+
+## 6. Pour conclure
 
 - Revenir au terminal : `python manage.py test` → tous les tests passent.
 - Montrer la feuille de route du [README](../README.md) : les phases réalisées et celles à venir.
